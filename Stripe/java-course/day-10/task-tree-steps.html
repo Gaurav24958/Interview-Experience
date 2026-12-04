@@ -1,0 +1,432 @@
+<title>Task Tree, Step by Step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a step-through debugger. Explanation + controls on top, code on the left, live state on the right; one column on phones. */
+:root {
+  --bg: #f3f5f4;
+  --surface: #ffffff;
+  --ink: #17201d;
+  --muted: #5b6a64;
+  --line: #d8e0dc;
+  --accent: #0f766e;
+  --accent-ink: #ffffff;
+  --accent-soft: #d5efe9;
+  --hl: #fde68a;
+  --hl-ink: #4a3700;
+  --done: #e7ecea;
+  --code-bg: #f7f9f8;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1513; --surface: #17201d; --ink: #e4ece8; --muted: #93a39c; --line: #2a3631;
+    --accent: #3fbfae; --accent-ink: #06201c; --accent-soft: #1b3a35; --hl: #5c4a12; --hl-ink: #fde68a;
+    --done: #22302b; --code-bg: #131b18; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1513; --surface: #17201d; --ink: #e4ece8; --muted: #93a39c; --line: #2a3631;
+  --accent: #3fbfae; --accent-ink: #06201c; --accent-soft: #1b3a35; --hl: #5c4a12; --hl-ink: #fde68a;
+  --done: #22302b; --code-bg: #131b18; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+/* Show exactly what you'd type: no ligatures turning |- into a symbol or == into one bar */
+code, .code, .rows, .fields, .kv, .frame, .out, .node .id { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header h1 { font-family: var(--font-display); font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.15; margin: 0; text-wrap: balance; }
+header p { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 8px; }
+
+/* controls + explanation */
+.top { display: flex; flex-direction: column; gap: 12px; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { font: inherit; font-size: 0.9rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button.btn { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+button.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.btn:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.counter { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.9rem; }
+.phase { font-size: 0.8rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
+#scrub { flex: 1 1 200px; min-width: 0; accent-color: var(--accent); }
+.explain { font-size: 1.08rem; line-height: 1.5; min-height: 3em; }
+.explain code { font-family: var(--font-mono); font-size: 0.92em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+/* main grid */
+.grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.state { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.state .wide { grid-column: 1 / -1; }
+@media (max-width: 560px) { .state { grid-template-columns: minmax(0, 1fr); } }
+
+/* code */
+.code { font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.6; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 0; overflow-x: auto; }
+.code .ln { display: block; white-space: pre; padding: 0 12px; border-left: 3px solid transparent; }
+.code .ln.comment { color: var(--muted); }
+.code .ln.on { background: var(--hl); color: var(--hl-ink); border-left-color: var(--accent); font-weight: 600; }
+
+/* rows */
+.rows { font-family: var(--font-mono); font-size: 0.8rem; display: flex; flex-direction: column; gap: 4px; overflow-x: auto; }
+.rows div { white-space: pre; padding: 2px 6px; border-radius: 4px; }
+.rows div.on { background: var(--hl); color: var(--hl-ink); font-weight: 600; }
+.fields { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; font-family: var(--font-mono); font-size: 0.78rem; }
+.fields span { border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; background: var(--code-bg); }
+.fields span b { color: var(--muted); font-weight: 400; margin-right: 4px; }
+
+/* maps */
+.kv { font-family: var(--font-mono); font-size: 0.8rem; display: flex; flex-direction: column; gap: 3px; }
+.kv .row { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.kv .k { font-weight: 600; }
+.kv .arrow { color: var(--muted); }
+.kv .row.on { background: var(--hl); color: var(--hl-ink); border-radius: 4px; padding: 0 4px; }
+.empty { color: var(--muted); font-style: italic; font-family: var(--font-body); font-size: 0.85rem; }
+
+/* call stack */
+.stack { display: flex; flex-direction: column-reverse; gap: 6px; }
+.frame { font-family: var(--font-mono); font-size: 0.8rem; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--code-bg); }
+.frame.top { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); }
+.frame small { display: block; color: var(--muted); font-family: var(--font-body); font-size: 0.78rem; }
+
+/* tree */
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree ul { padding-left: 22px; border-left: 1px dashed var(--line); margin-left: 10px; }
+.tree li { margin: 4px 0; }
+.node { display: inline-flex; gap: 6px; align-items: baseline; font-size: 0.9rem; border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; background: var(--surface); }
+.node .id { font-family: var(--font-mono); font-weight: 600; }
+.node.printed { background: var(--done); color: var(--muted); }
+.node.on { background: var(--hl); color: var(--hl-ink); border-color: var(--accent); }
+
+/* output */
+.out { font-family: var(--font-mono); font-size: 0.85rem; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 3em; overflow-x: auto; }
+.out div { white-space: pre; }
+.out div.new { background: var(--hl); color: var(--hl-ink); border-radius: 4px; }
+.out .sp { color: var(--muted); opacity: 0.6; }
+.legend { color: var(--muted); font-size: 0.8rem; margin: 6px 0 0; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Task Tree, Step by Step</h1>
+    <p>Click <strong>Next</strong> (or press the → key) to run the recursive solution one line at a time. Watch the maps fill up, the calls stack up, and the output grow.</p>
+  </header>
+
+  <section class="panel top" aria-label="Controls">
+    <div class="examples" role="group" aria-label="Choose an example">
+      <span class="label" style="margin:0">Example</span>
+      <button class="chip" id="ex-ex2" type="button" aria-pressed="true">Official example 2</button>
+      <button class="chip" id="ex-abcd" type="button" aria-pressed="false">Check example (A, B, C, D)</button>
+    </div>
+    <div class="controls">
+      <button class="btn" id="restart" type="button">Restart</button>
+      <button class="btn" id="prev" type="button">◀ Back</button>
+      <button class="btn primary" id="next" type="button">Next ▶</button>
+      <button class="btn" id="play" type="button">Play</button>
+      <input id="scrub" type="range" min="0" value="0" aria-label="Jump to step">
+      <span class="counter" id="counter">Step 1 of 1</span>
+      <span class="phase" id="phase">Reading rows</span>
+    </div>
+    <div class="explain" id="explain" aria-live="polite"></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" aria-label="Code">
+      <p class="label">The code (the highlighted line is running)</p>
+      <div class="code" id="code"></div>
+    </section>
+
+    <div class="state">
+      <section class="panel wide" aria-label="Input rows">
+        <p class="label">Input rows</p>
+        <div class="rows" id="rows"></div>
+        <div class="fields" id="fields"></div>
+      </section>
+
+      <section class="panel" aria-label="names map">
+        <p class="label">names (id → name)</p>
+        <div class="kv" id="names"></div>
+      </section>
+
+      <section class="panel" aria-label="children map and roots list">
+        <p class="label">children (id → list)</p>
+        <div class="kv" id="children"></div>
+        <p class="label" style="margin-top:12px">roots</p>
+        <div class="kv" id="roots"></div>
+      </section>
+
+      <section class="panel" aria-label="The tree">
+        <p class="label">The tree</p>
+        <ul class="tree" id="tree"></ul>
+        <p class="legend">Yellow = current task · grey = already printed</p>
+      </section>
+
+      <section class="panel" aria-label="Call stack">
+        <p class="label">Calls in progress (newest on top)</p>
+        <div class="stack" id="stack"></div>
+      </section>
+
+      <section class="panel wide" aria-label="Output">
+        <p class="label">output</p>
+        <div class="out" id="out"></div>
+        <p class="legend">Each · is one space, so you can count the indent.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const EXAMPLES = {
+  ex2: [
+    "01/01/2025,task,T1,plan launch",
+    "01/01/2025,subtask,T1,T2,write brief",
+    "01/01/2025,subtask,T1,T3,build demo",
+    "01/01/2025,subtask,T3,T4,record video",
+    "01/01/2025,task,T5,review metrics"
+  ],
+  abcd: [
+    "01/01/2025,task,A,alpha",
+    "01/01/2025,subtask,A,B,beta",
+    "01/01/2025,subtask,B,C,gamma",
+    "01/01/2025,subtask,A,D,delta"
+  ]
+};
+
+const CODE = [
+  ["c0", "// Step 1: read the rows", true],
+  ["L1", "for (String row : rows) {"],
+  ["L2", "    String[] f = row.split(\",\");"],
+  ["L3", "    if (f[1].equals(\"task\")) {"],
+  ["L4", "        names.put(f[2], f[3]);   roots.add(f[2]);"],
+  ["L5", "    } else {"],
+  ["L6", "        names.put(f[3], f[4]);"],
+  ["L7", "        children.get(f[2]).add(f[3]);  // list made first if missing"],
+  ["L8", "    }"],
+  ["L9", "}"],
+  ["c1", "", true],
+  ["c2", "// Step 2: print each root, then everything under it", true],
+  ["L10", "for (String root : roots) {"],
+  ["L11", "    output.add(root + \" \" + names.get(root));"],
+  ["L12", "    printChildren(root, 0);"],
+  ["L13", "}"],
+  ["L13b", "return output;"],
+  ["c3", "", true],
+  ["L14", "void printChildren(String parent, int indent) {"],
+  ["L15", "    List<String> kids = children.get(parent);"],
+  ["L16", "    if (kids == null) return;           // stopping point"],
+  ["L17", "    for (int k = 0; k < kids.size(); k++) {"],
+  ["L17b", "        String id = kids.get(k);"],
+  ["L18q", "        if (k == kids.size() - 1)"],
+  ["L18b", "            symbol = \"\\\\- \";            // last child"],
+  ["L18e", "        else"],
+  ["L18a", "            symbol = \"|- \";             // has a later sibling"],
+  ["L19", "        output.add(\"  \".repeat(indent) + symbol + id + \" \" + names.get(id));"],
+  ["L20", "        printChildren(id, indent + 1);  // one level deeper"],
+  ["L21", "    }"],
+  ["L22", "}"]
+];
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function c(s) { return "<code>" + esc(s) + "</code>"; }
+
+// Run the real algorithm and record a snapshot at every line.
+function simulate(rows) {
+  const names = {}, children = {}, roots = [], output = [], printed = [], stack = [];
+  const steps = [];
+  let phase = "Reading rows";
+  let currentRoot = null;
+
+  function snap(line, text, extra) {
+    extra = extra || {};
+    const kids = {};
+    for (const k in children) kids[k] = children[k].slice();
+    steps.push({
+      line, text, phase,
+      names: Object.assign({}, names), children: kids, roots: roots.slice(),
+      output: output.slice(), printed: printed.slice(),
+      stack: stack.map(f => Object.assign({}, f)), currentRoot,
+      row: extra.row === undefined ? -1 : extra.row,
+      fields: extra.fields || null, node: extra.node || null,
+      newLine: !!extra.newLine, mapKey: extra.mapKey || null, mapName: extra.mapName || null
+    });
+  }
+
+  snap("L1", "We start with three empty structures. First we read every row and fill them in.");
+
+  rows.forEach((row, i) => {
+    const f = row.split(",");
+    snap("L2", "Row " + (i + 1) + ": split on commas. The second field, " + c(f[1]) + ", tells us what kind of row it is.", { row: i, fields: f });
+    if (f[1] === "task") {
+      names[f[2]] = f[3];
+      roots.push(f[2]);
+      snap("L4", c(f[1]) + " means " + c(f[2]) + " is a <strong>root</strong>. Store its name, and add it to the end of " + c("roots") + ".", { row: i, fields: f, node: f[2], mapKey: f[2], mapName: "roots" });
+    } else {
+      names[f[3]] = f[4];
+      if (!children[f[2]]) children[f[2]] = [];
+      children[f[2]].push(f[3]);
+      snap("L7", c(f[1]) + " means " + c(f[3]) + " is a child of " + c(f[2]) + ". Store its name, and add it to the <strong>end</strong> of " + c(f[2]) + "'s children list, so input order is kept.", { row: i, fields: f, node: f[3], mapKey: f[2], mapName: "children" });
+    }
+  });
+
+  phase = "Printing";
+  snap("L10", "All rows are read. Now we print. Roots go in the order they were read: " + c(roots.join(", ")) + ".");
+
+  function printChildren(parent, indent) {
+    stack.push({ parent, indent, k: null });
+    const kids = children[parent];
+    if (kids) {
+      snap("L15", "Look up " + c(parent) + "'s children: " + c("[" + kids.join(", ") + "]") + ".", { node: parent, mapKey: parent, mapName: "children" });
+    } else {
+      snap("L15", "Look up " + c(parent) + "'s children: there are none, so we get " + c("null") + ".", { node: parent });
+      snap("L16", c("kids == null") + ", so this call returns straight away. This is the <strong>stopping point</strong> that ends the recursion.", { node: parent });
+      stack.pop();
+      return;
+    }
+    for (let k = 0; k < kids.length; k++) {
+      const id = kids[k];
+      stack[stack.length - 1].k = k;
+      snap("L17b", "k = " + k + ": the next child of " + c(parent) + " is " + c(id) + ".", { node: id });
+      const last = k === kids.length - 1;
+      const sym = last ? "\\- " : "|- ";
+      if (last) {
+        snap("L18b", c(id) + " is the <strong>last</strong> item in the list (k = " + k + " = size − 1), so its symbol is " + c("\\-") + ".", { node: id });
+      } else {
+        snap("L18a", c(id) + " has a later sibling (" + c(kids[k + 1]) + "), so its symbol is " + c("|-") + ".", { node: id });
+      }
+      const line = "  ".repeat(indent) + sym + id + " " + names[id];
+      output.push(line);
+      printed.push(id);
+      snap("L19", "Print it with indent " + indent + " (" + (indent * 2) + " spaces): " + c(line), { node: id, newLine: true });
+      snap("L20", "Now call " + c("printChildren(" + id + ", " + (indent + 1) + ")") + " to print " + c(id) + "'s children one level deeper. This call <strong>waits</strong> until that one finishes.", { node: id });
+      printChildren(id, indent + 1);
+      snap("L20", "Back in " + c("printChildren(" + parent + ", " + indent + ")") + ". Everything under " + c(id) + " is printed, so the loop moves on.", { node: parent });
+    }
+    snap("L21", "No more children of " + c(parent) + ". This call is finished.", { node: parent });
+    stack.pop();
+  }
+
+  roots.forEach(root => {
+    currentRoot = root;
+    snap("L10", "The root loop picks " + c(root) + ".", { node: root });
+    output.push(root + " " + names[root]);
+    printed.push(root);
+    snap("L11", "Print the root line: no symbol, no indent: " + c(root + " " + names[root]), { node: root, newLine: true });
+    snap("L12", "Call " + c("printChildren(" + root + ", 0)") + " to print everything under " + c(root) + ".", { node: root });
+    printChildren(root, 0);
+    snap("L13", "Everything under " + c(root) + " is printed. The root loop moves to the next root.", { node: root });
+  });
+  currentRoot = null;
+  snap("L13b", "Done. The output has " + output.length + " lines, exactly what the question expects.");
+  return steps;
+}
+
+const $ = id => document.getElementById(id);
+let steps = [], i = 0, timer = null, rows = [];
+
+function renderCode(line) {
+  $("code").innerHTML = CODE.map(([id, text, comment]) =>
+    '<span class="ln' + (comment ? " comment" : "") + (id === line ? " on" : "") + '">' + (text ? esc(text) : " ") + "</span>"
+  ).join("");
+}
+
+function renderTree(s) {
+  const kids = s.children;
+  function li(id) {
+    const cls = "node" + (id === s.node ? " on" : (s.printed.includes(id) ? " printed" : ""));
+    let h = '<li><span class="' + cls + '"><span class="id">' + esc(id) + "</span>" + esc(s.names[id] || "") + "</span>";
+    if (kids[id] && kids[id].length) h += "<ul>" + kids[id].map(li).join("") + "</ul>";
+    return h + "</li>";
+  }
+  $("tree").innerHTML = s.roots.length ? s.roots.map(li).join("") : '<li class="empty">Nothing yet</li>';
+}
+
+function render() {
+  const s = steps[i];
+  $("explain").innerHTML = s.text;
+  $("counter").textContent = "Step " + (i + 1) + " of " + steps.length;
+  $("phase").textContent = s.phase;
+  $("scrub").value = i;
+  $("prev").disabled = i === 0;
+  $("next").disabled = i === steps.length - 1;
+  renderCode(s.line);
+
+  $("rows").innerHTML = rows.map((r, k) => '<div class="' + (k === s.row ? "on" : "") + '">' + esc(r) + "</div>").join("");
+  $("fields").innerHTML = s.fields ? s.fields.map((f, k) => "<span><b>f[" + k + "]</b>" + esc(f) + "</span>").join("") : "";
+
+  const nm = Object.keys(s.names);
+  $("names").innerHTML = nm.length ? nm.map(k =>
+    '<div class="row' + (s.newLine === false && s.node === k && s.phase === "Reading rows" ? " on" : "") + '"><span class="k">' + esc(k) + '</span><span class="arrow">→</span><span>' + esc(s.names[k]) + "</span></div>"
+  ).join("") : '<span class="empty">empty</span>';
+
+  const ck = Object.keys(s.children);
+  $("children").innerHTML = ck.length ? ck.map(k =>
+    '<div class="row' + (s.mapName === "children" && s.mapKey === k ? " on" : "") + '"><span class="k">' + esc(k) + '</span><span class="arrow">→</span><span>[' + esc(s.children[k].join(", ")) + "]</span></div>"
+  ).join("") : '<span class="empty">empty</span>';
+  $("roots").innerHTML = s.roots.length
+    ? '<div class="row' + (s.mapName === "roots" ? " on" : "") + '"><span>[' + esc(s.roots.join(", ")) + "]</span></div>"
+    : '<span class="empty">empty</span>';
+
+  renderTree(s);
+
+  let frames = "";
+  if (s.currentRoot) frames += '<div class="frame' + (s.stack.length === 0 ? " top" : "") + '">root loop: root = ' + esc(s.currentRoot) + "<small>printing this root's whole tree</small></div>";
+  s.stack.forEach((f, k) => {
+    const top = k === s.stack.length - 1;
+    frames += '<div class="frame' + (top ? " top" : "") + '">printChildren(' + esc(f.parent) + ", " + f.indent + ")" +
+      (f.k === null ? "" : "  ·  k = " + f.k) +
+      "<small>" + (top ? "running now" : "waiting for the call above to finish") + "</small></div>";
+  });
+  $("stack").innerHTML = frames || '<span class="empty">' + (s.phase === "Reading rows" ? "No calls yet (still reading rows)" : "No calls in progress") + "</span>";
+
+  $("out").innerHTML = s.output.length ? s.output.map((ln, k) => {
+    const m = ln.match(/^ */)[0].length;
+    const body = '<span class="sp">' + "·".repeat(m) + "</span>" + esc(ln.slice(m));
+    return '<div class="' + (s.newLine && k === s.output.length - 1 ? "new" : "") + '">' + body + "</div>";
+  }).join("") : '<span class="empty">empty</span>';
+}
+
+function go(n) { i = Math.max(0, Math.min(steps.length - 1, n)); render(); }
+function stop() { if (timer) { clearInterval(timer); timer = null; $("play").textContent = "Play"; } }
+function load(key) {
+  stop();
+  rows = EXAMPLES[key];
+  steps = simulate(rows);
+  $("scrub").max = steps.length - 1;
+  $("ex-ex2").setAttribute("aria-pressed", key === "ex2");
+  $("ex-abcd").setAttribute("aria-pressed", key === "abcd");
+  go(0);
+}
+
+$("next").addEventListener("click", () => { stop(); go(i + 1); });
+$("prev").addEventListener("click", () => { stop(); go(i - 1); });
+$("restart").addEventListener("click", () => { stop(); go(0); });
+$("scrub").addEventListener("input", e => { stop(); go(+e.target.value); });
+$("play").addEventListener("click", () => {
+  if (timer) { stop(); return; }
+  if (i === steps.length - 1) go(0);
+  $("play").textContent = "Pause";
+  timer = setInterval(() => { if (i >= steps.length - 1) stop(); else go(i + 1); }, 1400);
+});
+$("ex-ex2").addEventListener("click", () => load("ex2"));
+$("ex-abcd").addEventListener("click", () => load("abcd"));
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") { stop(); go(i + 1); }
+  if (e.key === "ArrowLeft") { stop(); go(i - 1); }
+});
+
+load("ex2");
+</script>

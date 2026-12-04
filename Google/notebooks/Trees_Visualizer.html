@@ -1,0 +1,1376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tree Pattern Stepper</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: workbench. Section picker on top; code + narration + controls on the left; live tree + state on the right. One column on phones. */
+:root {
+  --bg: #f2f4f7;
+  --panel: #ffffff;
+  --ink: #17202d;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --accent: #2f5bd3;
+  --accent-soft: #e2e9fb;
+  --on-accent: #ffffff;
+  --ret: #1f8a4c;
+  --ret-soft: #dcf2e4;
+  --hit: #b7791f;
+  --hit-soft: #fbecc9;
+  --bad: #c2412d;
+  --bad-soft: #fbe0da;
+  --ghost: #98a2b3;
+  --hl: #fff2bf;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10141b; --panel: #19202a; --ink: #e5e9f1; --muted: #9aa4b6; --line: #2b3341;
+    --accent: #7d9dff; --accent-soft: #22305a; --on-accent: #0e1320;
+    --ret: #5ccf8c; --ret-soft: #163625; --hit: #e7b04f; --hit-soft: #3d3016;
+    --bad: #f07a65; --bad-soft: #43201a; --ghost: #6b7588; --hl: #3a3416; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10141b; --panel: #19202a; --ink: #e5e9f1; --muted: #9aa4b6; --line: #2b3341;
+  --accent: #7d9dff; --accent-soft: #22305a; --on-accent: #0e1320;
+  --ret: #5ccf8c; --ret-soft: #163625; --hit: #e7b04f; --hit-soft: #3d3016;
+  --bad: #f07a65; --bad-soft: #43201a; --ghost: #6b7588; --hl: #3a3416; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-block: 22px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header h1 { font-family: var(--font-display); font-size: 1.65rem; margin: 0; text-wrap: balance; }
+header p { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+code { font-family: var(--font-code); font-size: 0.9em; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; margin: 0 0 8px; }
+
+/* Picker */
+.nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 18px; }
+.group { min-width: 0; }
+.group h2 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.group h2 .sol { color: var(--hit); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  font-family: var(--font-code); font-size: 0.8rem; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer;
+}
+.chip small { color: var(--muted); font-family: var(--font-body); margin-left: 4px; }
+.chip:hover { border-color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip.on small { color: var(--on-accent); opacity: .8; }
+
+/* Title strip */
+.titlebar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.titlebar h2 { font-family: var(--font-display); font-size: 1.3rem; margin: 0; }
+.titlebar .sub { font-family: var(--font-code); color: var(--muted); font-size: 0.85rem; }
+.watch { margin: 6px 0 0; color: var(--muted); max-width: 80ch; }
+.watch b { color: var(--ink); font-weight: 600; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* Inputs */
+.input-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.input-row input {
+  font-family: var(--font-code); font-size: 0.88rem; padding: 7px 9px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--bg); color: var(--ink); min-width: 0;
+}
+#vals { flex: 1 1 220px; }
+.param { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-code); font-size: 0.85rem; color: var(--muted); }
+.param input { width: 5.5em; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.presets .chip { font-size: 0.75rem; color: var(--muted); }
+.err { color: var(--bad); font-size: 0.85rem; margin-top: 6px; }
+
+/* Code */
+.code { overflow-x: auto; font-family: var(--font-code); font-size: 0.82rem; line-height: 1.7; margin: 0; }
+.ln { display: flex; gap: 10px; padding: 0 8px; border-radius: 4px; white-space: pre; min-width: max-content; }
+.ln .num { color: var(--ghost); width: 1.6em; text-align: right; flex: none; user-select: none; }
+.ln.on { background: var(--hl); }
+.ln.on .num { color: var(--ink); font-weight: 600; }
+.kw { color: var(--accent); font-weight: 600; }
+.ty { color: var(--hit); }
+.cm { color: var(--ghost); }
+
+/* Narration + controls */
+.say { font-size: 1rem; min-height: 4.6em; margin: 0; }
+.say b { font-family: var(--font-code); font-weight: 600; font-size: 0.95em; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+button.btn {
+  font-family: var(--font-body); font-weight: 600; font-size: 0.86rem; padding: 7px 13px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer;
+}
+button.btn:hover:not(:disabled) { border-color: var(--accent); }
+button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.btn:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.counter { font-family: var(--font-code); font-size: 0.8rem; color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+.scrub { width: 100%; margin-top: 10px; accent-color: var(--accent); }
+.hint { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+
+/* Tree */
+.tree-box { overflow-x: auto; }
+#tree { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.ed { stroke: var(--line); stroke-width: 2; }
+.ed.g { stroke: var(--ghost); stroke-width: 1.2; stroke-dasharray: 4 4; opacity: .7; }
+.ed.act { stroke: var(--accent); stroke-width: 3; opacity: 1; stroke-dasharray: none; }
+.ed.skip { opacity: .18; }
+.nd circle { fill: var(--panel); stroke: var(--ink); stroke-width: 1.6; }
+.nd text { fill: var(--ink); font-family: var(--font-body); font-size: 14px; font-weight: 600; }
+.nd.gh circle { stroke: var(--ghost); stroke-width: 1.3; stroke-dasharray: 3 3; }
+.nd.gh text { fill: var(--ghost); font-family: var(--font-code); font-size: 8.5px; font-weight: 400; }
+.nd.wait circle { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 3; stroke-dasharray: none; }
+.nd.done circle { fill: var(--ret-soft); stroke: var(--ret); stroke-dasharray: none; }
+.nd.hit circle { fill: var(--hit-soft); stroke: var(--hit); stroke-width: 3; stroke-dasharray: none; }
+.nd.bad circle { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 3; stroke-dasharray: none; }
+.nd.cur circle { fill: var(--accent); stroke: var(--accent); stroke-width: 3; stroke-dasharray: none; }
+.nd.cur text { fill: var(--on-accent); }
+.nd.out { opacity: .5; }
+.nd.skip { opacity: .2; }
+.bd rect { fill: var(--accent); }
+.bd.done rect { fill: var(--ret); }
+.bd.hit rect { fill: var(--hit); }
+.bd.bad rect { fill: var(--bad); }
+.bd text { fill: var(--on-accent); font-family: var(--font-code); font-size: 10px; font-weight: 600; }
+.tag { fill: var(--accent); font-family: var(--font-code); font-size: 11px; font-weight: 600; stroke: var(--panel); stroke-width: 4px; paint-order: stroke; stroke-linejoin: round; }
+.empty-tree { fill: var(--muted); font-family: var(--font-body); font-size: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.78rem; color: var(--muted); margin-top: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid var(--ink); background: var(--panel); }
+.dot.cur { background: var(--accent); border-color: var(--accent); }
+.dot.wait { background: var(--accent-soft); border-color: var(--accent); }
+.dot.done { background: var(--ret-soft); border-color: var(--ret); }
+.dot.hit { background: var(--hit-soft); border-color: var(--hit); }
+.dot.bad { background: var(--bad-soft); border-color: var(--bad); }
+.dot.gh { border-style: dashed; border-color: var(--ghost); border-width: 1.5px; }
+
+/* State */
+.state { display: flex; flex-direction: column; gap: 14px; }
+.state h3 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.vars { display: flex; flex-wrap: wrap; gap: 6px; }
+.var { font-family: var(--font-code); font-size: 0.85rem; padding: 4px 9px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); }
+.var b { color: var(--accent); }
+.cells { display: flex; flex-wrap: wrap; gap: 4px; font-family: var(--font-code); font-size: 0.85rem; }
+.cell { min-width: 2.4em; text-align: center; padding: 4px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--bg); font-variant-numeric: tabular-nums; }
+.cell.used { opacity: .45; }
+.cell.ptr { border-color: var(--accent); background: var(--accent-soft); opacity: 1; font-weight: 600; }
+.cell .ix { display: block; font-size: 0.65rem; color: var(--muted); font-weight: 400; }
+.cell.front { border-color: var(--accent); }
+.none { color: var(--muted); font-size: 0.85rem; }
+.stack { display: flex; flex-direction: column; gap: 5px; font-family: var(--font-code); font-size: 0.82rem; }
+.frame { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); }
+.frame.top { border-color: var(--accent); background: var(--accent-soft); }
+.frame .fn { font-weight: 600; }
+.frame .v { color: var(--muted); font-variant-numeric: tabular-nums; }
+.frame .v b { color: var(--ink); }
+.frame .v b.set { color: var(--ret); }
+
+/* Spoiler gate */
+.gate { text-align: left; max-width: 60ch; }
+.gate h3 { font-family: var(--font-display); margin: 0 0 6px; font-size: 1.15rem; }
+.gate p { margin: 0 0 12px; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Tree Pattern Stepper</h1>
+    <p>Every piece of code from <code>Trees_Starter.ipynb</code>, run one line at a time. Pick a function, then press <b>Next</b>. The code line, the tree and the variables move together.</p>
+  </header>
+
+  <nav class="panel nav" id="nav" aria-label="Choose a function"></nav>
+
+  <section class="panel">
+    <div class="titlebar"><h2 id="a-title"></h2><span class="sub" id="a-sub"></span></div>
+    <p class="watch" id="a-watch"></p>
+  </section>
+
+  <section class="panel gate" id="gate" hidden>
+    <h3>This is a full solution</h3>
+    <p id="gate-text"></p>
+    <button class="btn primary" id="reveal">Show the solution</button>
+  </section>
+
+  <div class="grid" id="work">
+    <div class="col">
+      <section class="panel">
+        <p class="label">Input tree (level order, like <code>build(...)</code>)</p>
+        <div class="input-row">
+          <input id="vals" type="text" aria-label="Tree values in level order">
+          <span id="params" class="input-row"></span>
+          <button class="btn" id="run">Run</button>
+        </div>
+        <div class="presets" id="presets"></div>
+        <div class="err" id="err" hidden></div>
+      </section>
+
+      <section class="panel">
+        <p class="label">Code</p>
+        <pre class="code" id="code"></pre>
+      </section>
+
+      <section class="panel">
+        <p class="label">What is happening</p>
+        <p class="say" id="say"></p>
+        <div class="controls">
+          <button class="btn" id="reset">⟲ Reset</button>
+          <button class="btn" id="prev">◀ Back</button>
+          <button class="btn primary" id="next">Next ▶</button>
+          <button class="btn" id="play">Play</button>
+          <span class="counter" id="counter"></span>
+        </div>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" aria-label="Jump to step">
+        <div class="hint">Keyboard: → next, ← back, space play/pause.</div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel">
+        <p class="label">Tree</p>
+        <div class="tree-box"><svg id="tree" role="img" aria-label="Binary tree"></svg></div>
+        <div class="legend">
+          <span><i class="dot cur"></i>running now</span>
+          <span><i class="dot wait"></i>waiting (stack or queue)</span>
+          <span><i class="dot done"></i>finished</span>
+          <span><i class="dot hit"></i>answer / counts</span>
+          <span><i class="dot bad"></i>fails the check</span>
+          <span><i class="dot gh"></i>null child</span>
+        </div>
+      </section>
+
+      <section class="panel state" id="state"></section>
+    </div>
+  </div>
+</div>
+
+<script id="engine">
+(function (G) {
+  // ---------- tree building, same algorithm as the notebook's build() ----------
+  function parseVals(text) {
+    var parts = text.split(",");
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var s = parts[i].trim();
+      if (!s.length) continue;
+      if (s.toLowerCase() === "null") out.push(null);
+      else if (/^-?\d+$/.test(s)) out.push(parseInt(s, 10));
+      else throw new Error('"' + s + '" is not a number or null. Use values like 1, 2, null, 4.');
+    }
+    if (out.length > 31) throw new Error("Keep it to 31 values or fewer so the tree fits on screen.");
+    return out;
+  }
+  function buildTree(vals) {
+    if (vals.length === 0 || vals[0] === null) return null;
+    var id = 0;
+    function mk(v) { return { key: "n" + (id++), val: v, left: null, right: null }; }
+    var root = mk(vals[0]), queue = [root], i = 1;
+    while (queue.length && i < vals.length) {
+      var node = queue.shift();
+      if (i < vals.length && vals[i] !== null) { node.left = mk(vals[i]); queue.push(node.left); }
+      i++;
+      if (i < vals.length && vals[i] !== null) { node.right = mk(vals[i]); queue.push(node.right); }
+      i++;
+    }
+    return root;
+  }
+  function shapeOf(root) {
+    var s = { root: root ? root.key : null, nodes: {} };
+    (function walk(n) {
+      if (!n) return;
+      s.nodes[n.key] = { val: n.val, l: n.left ? n.left.key : null, r: n.right ? n.right.key : null };
+      walk(n.left); walk(n.right);
+    })(root);
+    return s;
+  }
+  function K(node, pk, side) { return node ? node.key : (pk ? pk + side : "rootnull"); }
+  function nm(node) { return node ? String(node.val) : "null"; }
+  function intro(caller, label) {
+    return caller ? "<b>" + caller + "</b> called <b>" + label + "</b>. " : "Start at the root: <b>" + label + "</b>. ";
+  }
+  function skipSub(T, node, pk, side) {
+    var k = K(node, pk, side);
+    T.marks[k] = "skip";
+    if (node) { skipSub(T, node.left, node.key, "L"); skipSub(T, node.right, node.key, "R"); }
+  }
+  function findVal(node, v) {
+    if (!node) return null;
+    if (node.val === v) return node;
+    return findVal(node.left, v) || findVal(node.right, v);
+  }
+  function list(a) { return "[" + a.join(", ") + "]"; }
+
+  // ---------- tracer: records a snapshot per step ----------
+  function Tracer(shape) {
+    this.steps = []; this.shape = shape; this.hidden = null;
+    this.stack = []; this.marks = {}; this.badges = {};
+    this.vars = null; this.queue = null; this.out = null; this.arr = null; this.cur = null;
+  }
+  Tracer.prototype.snap = function (line, msg) {
+    var cur = this.stack.length ? this.stack[this.stack.length - 1].key : this.cur;
+    var hid = null;
+    if (this.hidden) { hid = {}; for (var h in this.hidden) hid[h] = true; }
+    this.steps.push({
+      line: line, msg: msg, cur: cur, shape: this.shape, hidden: hid,
+      stack: this.stack.map(function (f) { return { label: f.label, key: f.key, isNull: f.isNull, f: Object.assign({}, f.f) }; }),
+      marks: Object.assign({}, this.marks), badges: Object.assign({}, this.badges),
+      vars: this.vars ? this.vars.map(function (p) { return [p[0], p[1]]; }) : null,
+      queue: this.queue ? this.queue.slice() : null,
+      out: this.out ? { label: this.out.label, items: this.out.items.slice() } : null,
+      arr: this.arr ? { items: this.arr.items, ptr: this.arr.ptr, used: this.arr.used } : null
+    });
+  };
+  Tracer.prototype.setVar = function (name, val) {
+    if (!this.vars) this.vars = [];
+    for (var i = 0; i < this.vars.length; i++) if (this.vars[i][0] === name) { this.vars[i][1] = val; return; }
+    this.vars.push([name, val]);
+  };
+  Tracer.prototype.push = function (label, key, isNull, fields) {
+    var f = { label: label, key: key, isNull: isNull, f: fields || {} };
+    this.stack.push(f); return f;
+  };
+  Tracer.prototype.pop = function () { this.stack.pop(); };
+
+  // ---------- T1: build ----------
+  function runBuild(T, root, p, vals) {
+    T.hidden = {};
+    for (var k in T.shape.nodes) T.hidden[k] = true;
+    T.arr = { items: vals.map(function (v) { return v === null ? "null" : String(v); }), ptr: -1, used: 0 };
+    T.snap(1, "Called with " + vals.length + " values in level order: row by row, left to right.");
+    if (vals.length === 0 || vals[0] === null) { T.snap(2, "There is no real first value, so the tree is empty. Return <b>null</b>."); return; }
+    T.snap(2, "vals[0] = <b>" + vals[0] + "</b> is a real value, so a tree exists.");
+    var c = 0, rootKey = "n" + (c++);
+    delete T.hidden[rootKey]; T.arr.ptr = 0; T.arr.used = 1; T.cur = rootKey;
+    T.snap(3, "vals[0] = <b>" + vals[0] + "</b> becomes the root.");
+    T.queue = [];
+    T.snap(4, "Make an empty queue. It holds nodes that are still waiting to be given their children.");
+    T.queue.push(rootKey);
+    T.snap(5, "Put the root in the queue. It is the first parent to get children.");
+    var i = 1; T.setVar("i", 1); T.arr.ptr = 1;
+    T.snap(6, "<b>i = 1</b> points at the next unused value.");
+    while (true) {
+      if (T.queue.length === 0 || i >= vals.length) {
+        T.cur = null;
+        T.snap(7, i >= vals.length ? "i = " + i + " has reached the end of the values, so the loop stops." : "The queue is empty, so the loop stops.");
+        break;
+      }
+      T.cur = null;
+      T.snap(7, "The queue is not empty and values are left (i = " + i + " &lt; " + vals.length + "), so keep going.");
+      var key = T.queue.shift(), val = T.shape.nodes[key].val; T.cur = key;
+      T.snap(8, "Poll <b>" + val + "</b> from the front. It gets the next two values: vals[" + i + "] as its left child, vals[" + (i + 1) + "] as its right.");
+      var sides = [["left", 9, 10], ["right", 11, 12]];
+      for (var s = 0; s < 2; s++) {
+        var word = sides[s][0];
+        if (i < vals.length && vals[i] !== null) {
+          var nk = "n" + (c++);
+          delete T.hidden[nk]; T.queue.push(nk); T.arr.used = i + 1;
+          T.snap(sides[s][1], "vals[" + i + "] = <b>" + vals[i] + "</b>, so " + val + " gets " + word + " child <b>" + vals[i] + "</b>. The new node joins the back of the queue to get its own children later.");
+        } else if (i < vals.length) {
+          T.arr.used = i + 1;
+          T.snap(sides[s][1], "vals[" + i + "] is <b>null</b>, so " + val + " has no " + word + " child. The slot is used up anyway.");
+        } else {
+          T.snap(sides[s][1], "No values left, so " + val + " gets no " + word + " child.");
+        }
+        i++; T.setVar("i", i); T.arr.ptr = i;
+        T.snap(sides[s][2], "i++ → <b>i = " + i + "</b>. Move to the next value" + (i < vals.length ? ": vals[" + i + "] = " + T.arr.items[i] + "." : ". There are none left."));
+      }
+    }
+    T.snap(14, "Return the root. The tree matches the level-order list.");
+  }
+
+  // ---------- T2: traversals ----------
+  function makeTrav(mode) {
+    return function (T, root) {
+      var name = mode + "order";
+      var L = mode === "pre" ? { add: 3, left: 4, right: 5 } : mode === "in" ? { left: 3, add: 4, right: 5 } : { left: 3, right: 4, add: 5 };
+      var order = mode === "pre" ? ["add", "left", "right"] : mode === "in" ? ["left", "add", "right"] : ["left", "right", "add"];
+      var when = mode === "pre" ? "before either child" : mode === "in" ? "after its left subtree, before its right" : "after both subtrees";
+      var n = 0;
+      T.out = { label: "out", items: [] };
+      function go(node, pk, side, caller) {
+        var key = K(node, pk, side), label = name + "(" + nm(node) + ")";
+        T.push(label, key, !node, {});
+        if (!node) { T.marks[key] = "done"; T.snap(2, intro(caller, label) + "node is null, so return straight away. Nothing is added."); T.pop(); return; }
+        T.snap(2, intro(caller, label) + "Not null, so carry on.");
+        for (var s = 0; s < 3; s++) {
+          var act = order[s], end = s === 2 ? " <b>" + label + "</b> is finished and comes off the stack." : "";
+          if (act === "add") {
+            n++; T.out.items.push(String(node.val)); T.marks[key] = "done"; T.badges[key] = "#" + n;
+            T.snap(L.add, "Add <b>" + node.val + "</b> to out, " + when + ". out = " + list(T.out.items) + "." + end);
+          } else {
+            var child = act === "left" ? node.left : node.right;
+            T.snap(L[act], "Go " + act + ". " + label + " pauses on this line and calls " + name + "(" + nm(child) + ").");
+            go(child, key, act === "left" ? "L" : "R", label);
+            T.snap(L[act], "Back in <b>" + label + "</b>. Its " + act + " subtree is done." + end);
+          }
+        }
+        T.pop();
+      }
+      go(root, null, "", "");
+      var extra = mode === "in" ? " On a BST in-order is sorted." : mode === "post" ? " The root comes last." : " The root comes first.";
+      T.snap(0, "Done. " + name + " gives <b>" + list(T.out.items) + "</b>." + extra + " O(n) time, O(h) stack.");
+    };
+  }
+
+  // ---------- T3: maxDepth, countNodes ----------
+  function runMaxDepth(T, root) {
+    function go(node, pk, side, caller) {
+      var key = K(node, pk, side), label = "maxDepth(" + nm(node) + ")";
+      var fr = T.push(label, key, !node, node ? { l: undefined, r: undefined } : {});
+      if (!node) { T.marks[key] = "done"; T.badges[key] = "0"; T.snap(2, intro(caller, label) + "node is null. An empty tree has height <b>0</b>, so return 0. This base case stops the recursion."); T.pop(); return 0; }
+      T.snap(2, intro(caller, label) + "Not null, so it needs both children's heights.");
+      T.snap(3, "Ask the left side. " + label + " pauses here and calls maxDepth(" + nm(node.left) + ").");
+      var l = go(node.left, key, "L", label); fr.f.l = l;
+      T.snap(3, "Back in <b>" + label + "</b>. The left subtree has height <b>l = " + l + "</b>.");
+      T.snap(4, "Now ask the right side: maxDepth(" + nm(node.right) + ").");
+      var r = go(node.right, key, "R", label); fr.f.r = r;
+      T.snap(4, "Back in <b>" + label + "</b>. <b>r = " + r + "</b>.");
+      var v = 1 + Math.max(l, r); T.marks[key] = "done"; T.badges[key] = "= " + v;
+      T.snap(5, "Return <b>1 + max(" + l + ", " + r + ") = " + v + "</b>: one for node " + node.val + " plus the taller side.");
+      T.pop(); return v;
+    }
+    var ans = go(root, null, "", "");
+    T.snap(0, "Done. Height = <b>" + ans + "</b>. Each node is visited once: O(n) time, O(h) stack space.");
+  }
+  function runCount(T, root) {
+    function go(node, pk, side, caller) {
+      var key = K(node, pk, side), label = "countNodes(" + nm(node) + ")";
+      var fr = T.push(label, key, !node, node ? { left: undefined, right: undefined } : {});
+      if (!node) { T.marks[key] = "done"; T.badges[key] = "0"; T.snap(2, intro(caller, label) + "null: an empty tree has <b>0</b> nodes."); T.pop(); return 0; }
+      T.snap(2, intro(caller, label) + "Not null.");
+      T.snap(3, "Line 3 first calls countNodes(" + nm(node.left) + ") to count the left subtree.");
+      var a = go(node.left, key, "L", label); fr.f.left = a;
+      T.snap(3, "Back in <b>" + label + "</b>. Left subtree has <b>" + a + "</b> node(s). Next it calls countNodes(" + nm(node.right) + ").");
+      var b = go(node.right, key, "R", label); fr.f.right = b;
+      var v = 1 + a + b; T.marks[key] = "done"; T.badges[key] = "= " + v;
+      T.snap(3, "Right subtree has <b>" + b + "</b>. Return <b>1 + " + a + " + " + b + " = " + v + "</b>.");
+      T.pop(); return v;
+    }
+    var ans = go(root, null, "", "");
+    T.snap(0, "Done. The tree has <b>" + ans + "</b> nodes. Same template as maxDepth, only the combine line changed.");
+  }
+
+  // ---------- T4: BFS by level (largestPerLevel and levelOrder share line numbers) ----------
+  function makeBFS(mode) {
+    return function (T, root) {
+      T.out = { label: "result", items: [] };
+      T.snap(2, "result starts as an empty list.");
+      if (!root) { T.snap(3, "root is null, so return the empty list."); return; }
+      T.snap(3, "root is not null, so there is work to do.");
+      T.queue = [];
+      T.snap(4, "Make an empty queue.");
+      T.queue.push(root.key);
+      T.snap(5, "Add the root. Right now the queue holds level 0.");
+      var lvl = 0;
+      while (true) {
+        T.cur = null;
+        if (!T.queue.length) { T.snap(6, "The queue is empty, so every level is done."); break; }
+        T.snap(6, "The queue has " + T.queue.length + " node(s), so start level " + lvl + ".");
+        var size = T.queue.length; T.setVar("size", size); T.setVar("i", "–");
+        T.snap(7, "<b>size = " + size + "</b>. Exactly these " + size + " node(s) are level " + lvl + ". Children added during this level go behind them and wait for the next round.");
+        var best = -Infinity, bestKey = null, lv = [];
+        if (mode === "max") { T.setVar("best", "MIN_VALUE"); T.snap(8, "best starts at Integer.MIN_VALUE so any real value beats it."); }
+        else { T.setVar("level", "[]"); T.snap(8, "Start an empty list for level " + lvl + "."); }
+        for (var i = 0; i < size; i++) {
+          T.setVar("i", i); T.cur = null;
+          T.snap(9, "i = " + i + " &lt; size = " + size + ": handle node " + (i + 1) + " of " + size + " on this level.");
+          var key = T.queue.shift(), n = T.shape.nodes[key]; T.cur = key; T.marks[key] = "done";
+          T.snap(10, "Poll <b>" + n.val + "</b> from the front of the queue.");
+          if (mode === "max") {
+            var old = best;
+            if (n.val > best) { best = n.val; bestKey = key; }
+            T.setVar("best", best);
+            T.snap(11, best !== old ? (old === -Infinity ? "First value on this level, so <b>best = " + best + "</b>." : n.val + " &gt; " + old + ", so <b>best = " + best + "</b>.") : n.val + " is not bigger than " + best + ". best stays " + best + ".");
+          } else {
+            lv.push(n.val); T.setVar("level", list(lv));
+            T.snap(11, "Add " + n.val + " to this level's list: " + list(lv) + ".");
+          }
+          var kids = [["left", n.l, 12], ["right", n.r, 13]];
+          for (var s = 0; s < 2; s++) {
+            if (kids[s][1]) {
+              T.queue.push(kids[s][1]);
+              T.snap(kids[s][2], n.val + " has " + kids[s][0] + " child <b>" + T.shape.nodes[kids[s][1]].val + "</b>. Add it to the back of the queue. It belongs to level " + (lvl + 1) + ".");
+            } else {
+              T.snap(kids[s][2], n.val + " has no " + kids[s][0] + " child. Nothing is added.");
+            }
+          }
+        }
+        T.cur = null; T.setVar("i", size);
+        if (mode === "max") {
+          T.badges[bestKey] = "max"; T.marks[bestKey] = "hit"; T.out.items.push(String(best));
+          T.snap(15, "i = size, so level " + lvl + " is finished. Add its largest value <b>" + best + "</b> to result.");
+        } else {
+          T.out.items.push(list(lv));
+          T.snap(15, "i = size, so level " + lvl + " is finished. Add <b>" + list(lv) + "</b> to result.");
+        }
+        lvl++;
+      }
+      T.snap(17, "Return <b>" + list(T.out.items) + "</b>. Each node joins and leaves the queue once: O(n) time, O(width) queue space.");
+    };
+  }
+
+  // ---------- T5 + LC 543: return the height, track something else ----------
+  function makeTrack(mode) {
+    return function (T, root) {
+      var bal = mode === "bal", fn = bal ? "heightCheck" : "height", g = bal ? "balanced" : "best";
+      var outer = bal ? "isBalanced(root)" : "diameterOfBinaryTree(root)";
+      var flag = true, best = 0, bestKey = null;
+      T.push(outer, null, false, {});
+      if (bal) { T.setVar("balanced", "true"); T.snap(12, "<b>balanced = true</b>. Assume it is balanced until some node proves it is not."); }
+      else { T.setVar("best", 0); T.snap(12, "<b>best = 0</b>. It will hold the longest path seen so far, counted in edges."); }
+      T.snap(13, "Call " + fn + "(root). The height it returns is thrown away here. It is called so that it can update <b>" + g + "</b> along the way.");
+      function go(node, pk, side, caller) {
+        var key = K(node, pk, side), label = fn + "(" + nm(node) + ")";
+        var fr = T.push(label, key, !node, node ? { l: undefined, r: undefined } : {});
+        if (!node) { T.marks[key] = "done"; T.badges[key] = "0"; T.snap(4, intro(caller, label) + "null: height <b>0</b>."); T.pop(); return 0; }
+        T.snap(4, intro(caller, label) + "Not null.");
+        T.snap(5, "Get the left height: call " + fn + "(" + nm(node.left) + ").");
+        var l = go(node.left, key, "L", label); fr.f.l = l;
+        T.snap(5, "Back in <b>" + label + "</b>. <b>l = " + l + "</b>.");
+        T.snap(6, "Get the right height: call " + fn + "(" + nm(node.right) + ").");
+        var r = go(node.right, key, "R", label); fr.f.r = r;
+        T.snap(6, "Back in <b>" + label + "</b>. <b>r = " + r + "</b>.");
+        if (bal) {
+          var d = Math.abs(l - r);
+          if (d > 1) {
+            flag = false; T.setVar("balanced", "false"); T.marks[key] = "bad";
+            T.snap(7, "|l − r| = |" + l + " − " + r + "| = <b>" + d + "</b>, more than 1. Node " + node.val + " is unbalanced, so <b>balanced = false</b>. This is the TRACK step.");
+          } else {
+            T.snap(7, "|l − r| = |" + l + " − " + r + "| = " + d + ", at most 1. Node " + node.val + " is fine and the flag is unchanged.");
+          }
+        } else {
+          var c = l + r;
+          if (c > best) {
+            best = c;
+            if (bestKey && T.marks[bestKey] === "hit") T.marks[bestKey] = "done";
+            bestKey = key; T.marks[key] = "hit"; T.setVar("best", best);
+            T.snap(7, "The longest path that bends at " + node.val + " uses l + r = " + l + " + " + r + " = <b>" + c + "</b> edges. That beats the old best, so <b>best = " + c + "</b>.");
+          } else {
+            T.snap(7, "A path bending at " + node.val + " would use " + l + " + " + r + " = " + c + " edges. That is not more than best = " + best + ", so no change.");
+          }
+        }
+        var v = 1 + Math.max(l, r);
+        if (!T.marks[key]) T.marks[key] = "done";
+        T.badges[key] = "h=" + v;
+        T.snap(8, "Return height <b>1 + max(" + l + ", " + r + ") = " + v + "</b>. This is the RETURN step: the parent needs a height, not the final answer.");
+        T.pop(); return v;
+      }
+      go(root, null, "", outer);
+      T.snap(14, "Return <b>" + g + " = " + (bal ? flag : best) + "</b>." + (bal ? (flag ? " Every node passed the check." : " At least one node (red) failed the check.") : " The gold node is where the longest path bends."));
+    };
+  }
+
+  // ---------- T6: search BST ----------
+  function runSearch(T, root, p) {
+    var t = p.target, checked = 0, node = root, pk = null, side = "";
+    T.setVar("target", t); T.setVar("node", nm(root)); T.setVar("checked", 0);
+    T.snap(1, "Look for <b>" + t + "</b>, starting at the root.");
+    while (true) {
+      if (!node) {
+        var gk = K(null, pk, side); T.cur = gk; T.marks[gk] = "bad"; T.setVar("node", "null");
+        T.snap(2, "node is null: the search walked off the tree, so " + t + " is not in this BST.");
+        T.snap(7, "Return <b>null</b>. Only " + checked + " node(s) were checked.");
+        return;
+      }
+      T.cur = node.key; checked++; T.setVar("node", node.val); T.setVar("checked", checked);
+      T.snap(2, "node = <b>" + node.val + "</b> is not null, so compare.");
+      if (t === node.val) {
+        T.marks[node.key] = "hit"; T.badges[node.key] = "found";
+        T.snap(3, "target == " + node.val + ". Found it. Return this node after checking only " + checked + " node(s): O(h), not O(n).");
+        return;
+      }
+      T.marks[node.key] = "done";
+      if (t < node.val) {
+        skipSub(T, node.right, node.key, "R");
+        T.snap(4, t + " &lt; " + node.val + ", so it can only be on the left. The whole right subtree of " + node.val + " is skipped.");
+        pk = node.key; side = "L"; node = node.left;
+      } else {
+        skipSub(T, node.left, node.key, "L");
+        T.snap(5, t + " &gt; " + node.val + ", so it can only be on the right. The whole left subtree of " + node.val + " is skipped.");
+        pk = node.key; side = "R"; node = node.right;
+      }
+    }
+  }
+
+  // ---------- E1: invert ----------
+  function runInvert(T, root) {
+    function go(node, pk, side, caller) {
+      var key = K(node, pk, side), label = "invertTree(" + nm(node) + ")";
+      var fr = T.push(label, key, !node, node ? { left: undefined, right: undefined } : {});
+      if (!node) { T.snap(2, intro(caller, label) + "null: nothing to mirror, return null."); T.pop(); return null; }
+      T.snap(2, intro(caller, label) + "Not null.");
+      T.snap(3, "Mirror the left subtree first: invertTree(" + nm(node.left) + ").");
+      var a = go(node.left, key, "L", label); fr.f.left = nm(a);
+      T.snap(3, "Back in <b>" + label + "</b>. left = " + nm(a) + ", already mirrored.");
+      T.snap(4, "Mirror the right subtree: invertTree(" + nm(node.right) + ").");
+      var b = go(node.right, key, "R", label); fr.f.right = nm(b);
+      T.snap(4, "Back in <b>" + label + "</b>. right = " + nm(b) + ", already mirrored.");
+      T.snap(5, "node.left = right: subtree " + nm(b) + " moves to the left side. The old left is still saved in the variable <b>left</b>, so nothing is lost.");
+      node.left = b; node.right = a; T.shape = shapeOf(root); T.marks[key] = "done";
+      T.snap(6, "node.right = left: subtree " + nm(a) + " moves to the right. The children of " + node.val + " are now swapped.");
+      T.snap(7, "Return " + node.val + " to the caller.");
+      T.pop(); return node;
+    }
+    go(root, null, "", "");
+    T.snap(0, "Done. Every node had its children swapped, bottom-up. O(n) time, O(h) stack.");
+  }
+
+  // ---------- E2: path sum ----------
+  function runPathSum(T, root, p) {
+    function go(node, t, pk, side, caller) {
+      var key = K(node, pk, side), label = "hasPathSum(" + nm(node) + ", " + t + ")";
+      var fr = T.push(label, key, !node, node ? { remaining: undefined } : {});
+      if (!node) { T.marks[key] = "done"; T.snap(2, intro(caller, label) + "null: no path down here, return <b>false</b>."); T.pop(); return false; }
+      T.snap(2, intro(caller, label) + "Not null.");
+      var rem = t - node.val; fr.f.remaining = rem; T.badges[key] = "need " + rem;
+      T.snap(3, "remaining = " + t + " − " + node.val + " = <b>" + rem + "</b>. That is what the rest of the path below " + node.val + " still has to add up to.");
+      if (!node.left && !node.right) {
+        var ok = rem === 0; T.marks[key] = ok ? "hit" : "bad";
+        T.snap(4, node.val + " is a leaf, so the path ends here. remaining = " + rem + (ok ? ", which is 0: return <b>true</b>." : ", not 0: return <b>false</b>."));
+        T.pop(); return ok;
+      }
+      T.snap(4, node.val + " is not a leaf, so keep going down.");
+      T.snap(5, "Try the left side, still needing " + rem + ".");
+      var a = go(node.left, rem, key, "L", label);
+      if (a) { T.marks[key] = "hit"; T.snap(5, "Left returned <b>true</b>. With ||, the right side is never tried. Return true."); T.pop(); return true; }
+      T.snap(6, "Left returned false. Try the right side, still needing " + rem + ".");
+      var b = go(node.right, rem, key, "R", label);
+      T.marks[key] = b ? "hit" : "done";
+      T.snap(6, "Right returned <b>" + b + "</b>, so return " + b + ".");
+      T.pop(); return b;
+    }
+    var ans = go(root, p.target, null, "", "");
+    T.snap(0, "Done. hasPathSum(root, " + p.target + ") = <b>" + ans + "</b>." + (ans ? " The gold nodes are the path." : ""));
+  }
+
+  // ---------- E3: range sum of BST ----------
+  function runRange(T, root, p) {
+    var lo = p.low, hi = p.high;
+    T.setVar("low", lo); T.setVar("high", hi);
+    function go(node, pk, side, caller) {
+      var key = K(node, pk, side), label = "rangeSumBST(" + nm(node) + ")";
+      var fr = T.push(label, key, !node, node ? { left: undefined, right: undefined } : {});
+      if (!node) { T.marks[key] = "done"; T.badges[key] = "0"; T.snap(2, intro(caller, label) + "null: return 0."); T.pop(); return 0; }
+      T.snap(2, intro(caller, label) + "Not null.");
+      var s;
+      if (node.val < lo) {
+        T.marks[key] = "out"; skipSub(T, node.left, key, "L");
+        T.snap(3, node.val + " &lt; low = " + lo + ". " + node.val + " is too small, and everything on its left is even smaller. Skip them all and only search right.");
+        s = go(node.right, key, "R", label); fr.f.right = s; T.badges[key] = "= " + s;
+        T.snap(3, "Return the right side's sum: <b>" + s + "</b>.");
+        T.pop(); return s;
+      }
+      if (node.val > hi) {
+        T.marks[key] = "out"; skipSub(T, node.right, key, "R");
+        T.snap(4, node.val + " &gt; high = " + hi + ". " + node.val + " is too big, and everything on its right is even bigger. Skip them all and only search left.");
+        s = go(node.left, key, "L", label); fr.f.left = s; T.badges[key] = "= " + s;
+        T.snap(4, "Return the left side's sum: <b>" + s + "</b>.");
+        T.pop(); return s;
+      }
+      T.marks[key] = "hit";
+      T.snap(5, lo + " ≤ " + node.val + " ≤ " + hi + ", so " + node.val + " counts. Add both sides to it.");
+      T.snap(6, "Left sum: call rangeSumBST(" + nm(node.left) + ").");
+      var a = go(node.left, key, "L", label); fr.f.left = a;
+      T.snap(6, "Back in <b>" + label + "</b>. The left side gave <b>" + a + "</b>.");
+      T.snap(7, "Right sum: call rangeSumBST(" + nm(node.right) + ").");
+      var b = go(node.right, key, "R", label); fr.f.right = b;
+      s = node.val + a + b; T.badges[key] = "= " + s;
+      T.snap(7, "The right side gave <b>" + b + "</b>. Return " + node.val + " + " + a + " + " + b + " = <b>" + s + "</b>.");
+      T.pop(); return s;
+    }
+    var ans = go(root, null, "", "");
+    T.snap(0, "Done. Sum of values in [" + lo + ", " + hi + "] = <b>" + ans + "</b>. Faded nodes were never visited.");
+  }
+
+  // ---------- LC 236: lowest common ancestor ----------
+  function runLCA(T, root, p) {
+    var P = findVal(root, p.p), Q = findVal(root, p.q);
+    if (!P || !Q) throw new Error("p and q must both be values that are in the tree.");
+    T.marks[P.key] = "hit"; T.marks[Q.key] = "hit";
+    T.setVar("p", p.p); T.setVar("q", p.q);
+    function go(node, pk, side, caller) {
+      var key = K(node, pk, side), label = "lca(" + nm(node) + ")";
+      var fr = T.push(label, key, !node, node ? { left: undefined, right: undefined } : {});
+      if (!node) { T.badges[key] = "null"; T.snap(2, intro(caller, label) + "null: nothing here, return null."); T.pop(); return null; }
+      if (node === P || node === Q) {
+        T.badges[key] = "→ " + node.val;
+        T.snap(2, intro(caller, label) + node.val + " is " + (node === P ? "p" : "q") + " itself. Return it, meaning \"I found one of them down here\". No need to look below it.");
+        T.pop(); return node;
+      }
+      T.snap(2, intro(caller, label) + node.val + " is not null and is neither p nor q. Ask both sides.");
+      T.snap(3, "Search the left side: lca(" + nm(node.left) + ").");
+      var a = go(node.left, key, "L", label); fr.f.left = nm(a);
+      T.snap(3, "Back in <b>" + label + "</b>. Left returned <b>" + nm(a) + "</b>.");
+      T.snap(4, "Search the right side: lca(" + nm(node.right) + ").");
+      var b = go(node.right, key, "R", label); fr.f.right = nm(b);
+      T.snap(4, "Back in <b>" + label + "</b>. Right returned <b>" + nm(b) + "</b>.");
+      if (a && b) {
+        T.marks[key] = "hit"; T.badges[key] = "LCA";
+        T.snap(5, "Both sides found something: p is on one side and q on the other. They split at " + node.val + ", so <b>" + node.val + "</b> is the LCA. Return it.");
+        T.pop(); return node;
+      }
+      T.marks[key] = "done";
+      if (a) { T.badges[key] = "→ " + a.val; T.snap(6, "Only the left side found something. Pass <b>" + a.val + "</b> up."); T.pop(); return a; }
+      T.badges[key] = "→ " + nm(b);
+      T.snap(7, "The left side found nothing, so return whatever the right side found: <b>" + nm(b) + "</b>.");
+      T.pop(); return b;
+    }
+    var ans = go(root, null, "", "");
+    T.snap(0, "Done. LCA(" + p.p + ", " + p.q + ") = <b>" + nm(ans) + "</b>. O(n) time, O(h) stack.");
+  }
+
+  // ---------- LC 98: validate BST ----------
+  function runValidate(T, root) {
+    function fm(x) { return x === -Infinity ? "−∞" : x === Infinity ? "∞" : String(x); }
+    T.push("isValidBST(root)", null, false, {});
+    T.snap(2, "Start the root with no limits: the allowed range is (−∞, ∞). The code uses Long.MIN_VALUE and Long.MAX_VALUE for these.");
+    function go(node, lo, hi, pk, side, caller) {
+      var key = K(node, pk, side), label = "valid(" + nm(node) + ", " + fm(lo) + ", " + fm(hi) + ")";
+      var fr = T.push(label, key, !node, node ? { left: undefined, right: undefined } : {});
+      if (!node) { T.marks[key] = "done"; T.snap(6, intro(caller, label) + "null: an empty tree is a valid BST. Return <b>true</b>."); T.pop(); return true; }
+      T.badges[key] = "(" + fm(lo) + ", " + fm(hi) + ")";
+      T.snap(6, intro(caller, label) + "Not null. " + node.val + " must be strictly inside (" + fm(lo) + ", " + fm(hi) + ").");
+      if (node.val <= lo || node.val >= hi) {
+        T.marks[key] = "bad";
+        var bound = node.val <= lo ? lo : hi;
+        var parentVal = pk ? T.shape.nodes[pk].val : null;
+        var why = bound !== parentVal ? " Its parent " + parentVal + " is happy with it, but the limit " + fm(bound) + " was set by an ancestor higher up. Checking only parent and child would miss this." : "";
+        T.snap(7, node.val + " is outside (" + fm(lo) + ", " + fm(hi) + "). Return <b>false</b>." + why);
+        T.pop(); return false;
+      }
+      T.snap(7, fm(lo) + " &lt; " + node.val + " &lt; " + fm(hi) + ", so " + node.val + " itself is fine.");
+      T.snap(8, "Check the left subtree. Everything there must be smaller than " + node.val + ", so the ceiling drops to " + node.val + ": range (" + fm(lo) + ", " + node.val + ").");
+      var a = go(node.left, lo, node.val, key, "L", label); fr.f.left = a;
+      if (!a) { T.marks[key] = "done"; T.snap(8, "The left side returned <b>false</b>. With &amp;&amp;, the right side is never checked. Return false."); T.pop(); return false; }
+      T.snap(9, "The left side is valid. Now the right subtree: everything there must be bigger than " + node.val + ", so the floor rises to " + node.val + ": range (" + node.val + ", " + fm(hi) + ").");
+      var b = go(node.right, node.val, hi, key, "R", label); fr.f.right = b;
+      T.marks[key] = "done";
+      T.snap(9, "The right side returned <b>" + b + "</b>, so return " + b + ".");
+      T.pop(); return b;
+    }
+    var ans = go(root, -Infinity, Infinity, null, "", "isValidBST(root)");
+    T.snap(2, "isValidBST returns <b>" + ans + "</b>." + (ans ? " Every node was inside the range its ancestors allowed." : ""));
+  }
+
+  // ---------- LC 230: kth smallest ----------
+  function runKth(T, root, p) {
+    var k = p.k, count = 0, answer = null;
+    if (k < 1) throw new Error("k must be 1 or more.");
+    T.setVar("k", k); T.setVar("count", 0); T.setVar("answer", "–");
+    T.push("kthSmallest(root, " + k + ")", null, false, {});
+    T.snap(14, "count = 0. count will number the nodes in sorted order.");
+    T.snap(15, "Walk the tree in-order. In a BST that visits the values from smallest to largest.");
+    function go(node, pk, side, caller) {
+      var key = K(node, pk, side), label = "inorderK(" + nm(node) + ")";
+      T.push(label, key, !node, {});
+      if (!node) { T.marks[key] = "done"; T.snap(5, intro(caller, label) + "null: return."); T.pop(); return; }
+      T.snap(5, intro(caller, label) + "Not null.");
+      T.snap(6, "Smaller values are on the left, so go left first: inorderK(" + nm(node.left) + ").");
+      go(node.left, key, "L", label);
+      if (count >= k) {
+        T.marks[key] = "skip"; skipSub(T, node.right, key, "R");
+        T.snap(7, "Back in <b>" + label + "</b>. count = " + count + " ≥ k, so the answer was already found. Return without counting " + node.val + ".");
+        T.pop(); return;
+      }
+      T.snap(7, "Back in <b>" + label + "</b>. count = " + count + " &lt; k, so keep going.");
+      count++; T.setVar("count", count); T.marks[key] = "done"; T.badges[key] = "#" + count;
+      T.snap(8, "count++ → <b>" + count + "</b>. " + node.val + " is number " + count + " in sorted order.");
+      if (count === k) {
+        answer = node.val; T.setVar("answer", answer); T.marks[key] = "hit";
+        T.snap(9, "count == k = " + k + ", so <b>answer = " + node.val + "</b>. Return.");
+        T.pop(); return;
+      }
+      T.snap(9, "count is not k yet. The right subtree (bigger values) comes next.");
+      T.snap(10, "Go right: inorderK(" + nm(node.right) + ").");
+      go(node.right, key, "R", label);
+      T.snap(10, "Back in <b>" + label + "</b>. This call is done.");
+      T.pop();
+    }
+    go(root, null, "", "kthSmallest");
+    var skipped = false;
+    for (var mk in T.marks) if (T.marks[mk] === "skip") skipped = true;
+    T.snap(16, "Return <b>answer = " + (answer === null ? "not found (k is bigger than the tree)" : answer) + "</b>." + (skipped ? " The walk stopped early, so faded nodes were never visited." : ""));
+  }
+
+  // ---------- registry ----------
+  var BST = "8, 3, 10, 1, 6, null, 14, null, null, 4, 7";
+  var GROUPS = [
+    { id: "t1", name: "T1 · Build the tree" },
+    { id: "t2", name: "T2 · Traversals" },
+    { id: "t3", name: "T3 · Ask the children" },
+    { id: "t4", name: "T4 · BFS level by level" },
+    { id: "t5", name: "T5 · Return one, track another" },
+    { id: "t6", name: "T6 · BST order" },
+    { id: "ex", name: "Exercises E1–E3", spoiler: true },
+    { id: "lc", name: "Practice block", spoiler: true }
+  ];
+  var ALGOS = [
+    { id: "build", group: "t1", title: "build", sub: "level order → tree", ghosts: false, tree: BST,
+      watch: "Each parent polled from the queue takes the <b>next two values</b>: the first becomes its left child, the second its right. <b>null</b> uses up a slot without making a node.",
+      presets: [{ label: "BST", tree: BST }, { label: "[1,2,3,null,5,6]", tree: "1, 2, 3, null, 5, 6" }, { label: "[3,9,20,null,null,15,7]", tree: "3, 9, 20, null, null, 15, 7" }],
+      code: [
+        "TreeNode build(Integer... vals) {",
+        "    if (vals.length == 0 || vals[0] == null) return null;",
+        "    TreeNode root = new TreeNode(vals[0]);",
+        "    ArrayDeque<TreeNode> queue = new ArrayDeque<>();",
+        "    queue.add(root);",
+        "    int i = 1;",
+        "    while (!queue.isEmpty() && i < vals.length) {",
+        "        TreeNode node = queue.poll();",
+        "        if (i < vals.length && vals[i] != null) { node.left = new TreeNode(vals[i]); queue.add(node.left); }",
+        "        i++;",
+        "        if (i < vals.length && vals[i] != null) { node.right = new TreeNode(vals[i]); queue.add(node.right); }",
+        "        i++;",
+        "    }",
+        "    return root;",
+        "}"], run: runBuild },
+    { id: "preorder", group: "t2", title: "preorder", sub: "node first", ghosts: true, tree: BST,
+      watch: "The node is added <b>before</b> either child, so the root comes out first.",
+      code: [
+        "void preorder(TreeNode node, List<Integer> out) {",
+        "    if (node == null) return;",
+        "    out.add(node.val);              // node FIRST",
+        "    preorder(node.left, out);",
+        "    preorder(node.right, out);",
+        "}"], run: makeTrav("pre") },
+    { id: "inorder", group: "t2", title: "inorder", sub: "node in the middle", ghosts: true, tree: BST,
+      watch: "The node is added <b>between</b> its left and right subtrees. On a BST that makes the output sorted.",
+      code: [
+        "void inorder(TreeNode node, List<Integer> out) {",
+        "    if (node == null) return;",
+        "    inorder(node.left, out);",
+        "    out.add(node.val);              // node in the MIDDLE",
+        "    inorder(node.right, out);",
+        "}"], run: makeTrav("in") },
+    { id: "postorder", group: "t2", title: "postorder", sub: "node last", ghosts: true, tree: BST,
+      watch: "The node is added <b>after</b> both subtrees are finished, so the root comes out last.",
+      code: [
+        "void postorder(TreeNode node, List<Integer> out) {",
+        "    if (node == null) return;",
+        "    postorder(node.left, out);",
+        "    postorder(node.right, out);",
+        "    out.add(node.val);              // node LAST",
+        "}"], run: makeTrav("post") },
+    { id: "maxDepth", group: "t3", title: "maxDepth", sub: "LC 104 · height", ghosts: true, tree: BST,
+      watch: "Each call waits for <b>l</b> and <b>r</b> from its children, then returns <b>1 + max(l, r)</b>. Watch the stack: a parent sits paused until its child returns.",
+      presets: [{ label: "BST", tree: BST }, { label: "[1,2,3,null,5,6]", tree: "1, 2, 3, null, 5, 6" }, { label: "straight line", tree: "1, 2, null, 3" }],
+      code: [
+        "int maxDepth(TreeNode node) {",
+        "    if (node == null) return 0;                    // empty tree",
+        "    int l = maxDepth(node.left);                   // trust it",
+        "    int r = maxDepth(node.right);",
+        "    return 1 + Math.max(l, r);                     // me + the taller side",
+        "}"], run: runMaxDepth },
+    { id: "countNodes", group: "t3", title: "countNodes", sub: "size", ghosts: true, tree: BST,
+      watch: "Same template as maxDepth. Only the combine step changes: <b>1 + left + right</b>.",
+      code: [
+        "int countNodes(TreeNode node) {",
+        "    if (node == null) return 0;",
+        "    return 1 + countNodes(node.left) + countNodes(node.right);",
+        "}"], run: runCount },
+    { id: "largestPerLevel", group: "t4", title: "largestPerLevel", sub: "LC 515", ghosts: false, tree: BST,
+      watch: "<b>size</b> is read before the for loop. Children added during a level go to the back of the queue and wait for the next round.",
+      presets: [{ label: "BST", tree: BST }, { label: "[1,3,2,5,3,null,9]", tree: "1, 3, 2, 5, 3, null, 9" }],
+      code: [
+        "List<Integer> largestPerLevel(TreeNode root) {",
+        "    List<Integer> result = new ArrayList<>();",
+        "    if (root == null) return result;",
+        "    ArrayDeque<TreeNode> queue = new ArrayDeque<>();",
+        "    queue.add(root);",
+        "    while (!queue.isEmpty()) {",
+        "        int size = queue.size();                       // the trick: nodes on THIS level",
+        "        int best = Integer.MIN_VALUE;",
+        "        for (int i = 0; i < size; i++) {",
+        "            TreeNode node = queue.poll();",
+        "            best = Math.max(best, node.val);",
+        "            if (node.left != null) queue.add(node.left);   // next level goes to the back",
+        "            if (node.right != null) queue.add(node.right);",
+        "        }",
+        "        result.add(best);                              // one whole level done",
+        "    }",
+        "    return result;",
+        "}"], run: makeBFS("max") },
+    { id: "isBalanced", group: "t5", title: "isBalanced", sub: "LC 110", ghosts: true, tree: "1, 2, 3, 4, null, null, null, 5",
+      watch: "heightCheck <b>returns</b> a height to its parent, but the real answer is <b>tracked</b> in the balanced flag. Red nodes are where the flag flips.",
+      presets: [{ label: "unbalanced", tree: "1, 2, 3, 4, null, null, null, 5" }, { label: "BST (balanced)", tree: BST }, { label: "straight line", tree: "1, 2, null, 3" }],
+      code: [
+        "boolean balanced;",
+        "",
+        "int heightCheck(TreeNode node) {",
+        "    if (node == null) return 0;",
+        "    int l = heightCheck(node.left);",
+        "    int r = heightCheck(node.right);",
+        "    if (Math.abs(l - r) > 1) balanced = false;      // TRACK the real answer here",
+        "    return 1 + Math.max(l, r);                      // RETURN what the parent needs",
+        "}",
+        "",
+        "boolean isBalanced(TreeNode root) {",
+        "    balanced = true;",
+        "    heightCheck(root);",
+        "    return balanced;",
+        "}"], run: makeTrack("bal") },
+    { id: "searchBST", group: "t6", title: "searchBST", sub: "LC 700", ghosts: true, tree: BST,
+      params: [{ id: "target", label: "target", def: 6 }],
+      watch: "Each comparison throws away a <b>whole subtree</b>. Faded nodes are never looked at, so the search is O(h).",
+      presets: [{ label: "find 6", tree: BST, params: { target: 6 } }, { label: "find 5 (missing)", tree: BST, params: { target: 5 } }, { label: "find 14", tree: BST, params: { target: 14 } }],
+      code: [
+        "TreeNode searchBST(TreeNode node, int target) {",
+        "    while (node != null) {",
+        "        if (target == node.val) return node;",
+        "        if (target < node.val) node = node.left;     // must be on the left",
+        "        else node = node.right;                      // must be on the right",
+        "    }",
+        "    return null;",
+        "}"], run: runSearch },
+
+    { id: "invertTree", group: "ex", title: "invertTree", sub: "E1 · LC 226", ghosts: true, tree: "4, 2, 7, 1, 3, 6, 9",
+      watch: "Mirror both subtrees first, then swap them. The tree redraws when the swap happens.",
+      presets: [{ label: "[4,2,7,1,3,6,9]", tree: "4, 2, 7, 1, 3, 6, 9" }, { label: "left line", tree: "1, 2, null, 3" }],
+      code: [
+        "TreeNode invertTree(TreeNode node) {",
+        "    if (node == null) return null;",
+        "    TreeNode left = invertTree(node.left);",
+        "    TreeNode right = invertTree(node.right);",
+        "    node.left = right;",
+        "    node.right = left;",
+        "    return node;",
+        "}"], run: runInvert },
+    { id: "hasPathSum", group: "ex", title: "hasPathSum", sub: "E2 · LC 112", ghosts: true, tree: "5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1",
+      params: [{ id: "target", label: "target", def: 22 }],
+      watch: "The amount still needed is <b>passed down</b> and shrinks at each node. Only a <b>leaf</b> can say true.",
+      presets: [{ label: "target 22", tree: "5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1", params: { target: 22 } }, { label: "target 18", tree: "5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1", params: { target: 18 } }, { label: "target 9", tree: "5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1", params: { target: 9 } }],
+      code: [
+        "boolean hasPathSum(TreeNode node, int target) {",
+        "    if (node == null) return false;",
+        "    int remaining = target - node.val;",
+        "    if (node.left == null && node.right == null) return remaining == 0;",
+        "    return hasPathSum(node.left, remaining)",
+        "        || hasPathSum(node.right, remaining);",
+        "}"], run: runPathSum },
+    { id: "rangeSumBST", group: "ex", title: "rangeSumBST", sub: "E3 · LC 938", ghosts: true, tree: BST,
+      params: [{ id: "low", label: "low", def: 4 }, { id: "high", label: "high", def: 10 }],
+      watch: "When a node is out of range, the BST order tells you which whole side can be skipped.",
+      presets: [{ label: "4..10", tree: BST, params: { low: 4, high: 10 } }, { label: "11..13", tree: BST, params: { low: 11, high: 13 } }, { label: "1..14", tree: BST, params: { low: 1, high: 14 } }],
+      code: [
+        "int rangeSumBST(TreeNode node, int low, int high) {",
+        "    if (node == null) return 0;",
+        "    if (node.val < low) return rangeSumBST(node.right, low, high);    // too small: only go right",
+        "    if (node.val > high) return rangeSumBST(node.left, low, high);    // too big: only go left",
+        "    return node.val",
+        "        + rangeSumBST(node.left, low, high)",
+        "        + rangeSumBST(node.right, low, high);",
+        "}"], run: runRange },
+
+    { id: "levelOrder", group: "lc", title: "levelOrder", sub: "LC 102", ghosts: false, tree: "3, 9, 20, null, null, 15, 7",
+      watch: "The same loop as largestPerLevel. The only change: collect each level into a list instead of keeping the max.",
+      presets: [{ label: "[3,9,20,null,null,15,7]", tree: "3, 9, 20, null, null, 15, 7" }, { label: "BST", tree: BST }],
+      code: [
+        "List<List<Integer>> levelOrder(TreeNode root) {",
+        "    List<List<Integer>> result = new ArrayList<>();",
+        "    if (root == null) return result;",
+        "    ArrayDeque<TreeNode> queue = new ArrayDeque<>();",
+        "    queue.add(root);",
+        "    while (!queue.isEmpty()) {",
+        "        int size = queue.size();                       // nodes on THIS level",
+        "        List<Integer> level = new ArrayList<>();",
+        "        for (int i = 0; i < size; i++) {",
+        "            TreeNode node = queue.poll();",
+        "            level.add(node.val);",
+        "            if (node.left != null) queue.add(node.left);",
+        "            if (node.right != null) queue.add(node.right);",
+        "        }",
+        "        result.add(level);",
+        "    }",
+        "    return result;",
+        "}"], run: makeBFS("list") },
+    { id: "diameter", group: "lc", title: "diameterOfBinaryTree", sub: "LC 543", ghosts: true, tree: "1, 2, 3, 4, 5",
+      watch: "Same shape as isBalanced: <b>return</b> the height, <b>track</b> best = max(best, l + r). The gold node is where the longest path bends.",
+      presets: [{ label: "[1,2,3,4,5]", tree: "1, 2, 3, 4, 5" }, { label: "BST", tree: BST }, { label: "bend below root", tree: "1, 2, null, 3, 4, 5, null, null, 6" }],
+      code: [
+        "int best;",
+        "",
+        "int height(TreeNode node) {",
+        "    if (node == null) return 0;",
+        "    int l = height(node.left);",
+        "    int r = height(node.right);",
+        "    best = Math.max(best, l + r);                   // longest path that bends here",
+        "    return 1 + Math.max(l, r);                      // parent needs my height",
+        "}",
+        "",
+        "int diameterOfBinaryTree(TreeNode root) {",
+        "    best = 0;",
+        "    height(root);",
+        "    return best;",
+        "}"], run: makeTrack("diam") },
+    { id: "lca", group: "lc", title: "lowestCommonAncestor", sub: "LC 236", ghosts: true, tree: "3, 5, 1, 6, 2, 0, 8, null, null, 7, 4",
+      params: [{ id: "p", label: "p", def: 6 }, { id: "q", label: "q", def: 4 }],
+      watch: "Each call returns \"found something here\" (p, q or the LCA) or null. The first node where <b>both</b> sides return something is the answer.",
+      presets: [{ label: "p=6, q=4", tree: "3, 5, 1, 6, 2, 0, 8, null, null, 7, 4", params: { p: 6, q: 4 } }, { label: "p=5, q=1", tree: "3, 5, 1, 6, 2, 0, 8, null, null, 7, 4", params: { p: 5, q: 1 } }, { label: "p=5, q=4", tree: "3, 5, 1, 6, 2, 0, 8, null, null, 7, 4", params: { p: 5, q: 4 } }],
+      code: [
+        "TreeNode lowestCommonAncestor(TreeNode node, TreeNode p, TreeNode q) {",
+        "    if (node == null || node == p || node == q) return node;",
+        "    TreeNode left = lowestCommonAncestor(node.left, p, q);",
+        "    TreeNode right = lowestCommonAncestor(node.right, p, q);",
+        "    if (left != null && right != null) return node;   // p and q split here",
+        "    if (left != null) return left;",
+        "    return right;",
+        "}"], run: runLCA },
+    { id: "validate", group: "lc", title: "isValidBST", sub: "LC 98", ghosts: true, tree: "5, 1, 6, null, null, 3, 7",
+      watch: "The allowed range is <b>passed down</b>. Going left lowers the ceiling, going right raises the floor. The badge on each node is its range.",
+      presets: [{ label: "the trap (3 under 6)", tree: "5, 1, 6, null, null, 3, 7" }, { label: "BST (valid)", tree: BST }, { label: "[2,1,3]", tree: "2, 1, 3" }],
+      code: [
+        "boolean isValidBST(TreeNode root) {",
+        "    return valid(root, Long.MIN_VALUE, Long.MAX_VALUE);",
+        "}",
+        "",
+        "boolean valid(TreeNode node, long low, long high) {",
+        "    if (node == null) return true;",
+        "    if (node.val <= low || node.val >= high) return false;   // outside the allowed range",
+        "    return valid(node.left, low, node.val)                   // left: ceiling drops to me",
+        "        && valid(node.right, node.val, high);                // right: floor rises to me",
+        "}"], run: runValidate },
+    { id: "kthSmallest", group: "lc", title: "kthSmallest", sub: "LC 230", ghosts: true, tree: BST,
+      params: [{ id: "k", label: "k", def: 3 }],
+      watch: "In-order on a BST counts the values smallest first. Stop as soon as the count reaches k.",
+      presets: [{ label: "k = 3", tree: BST, params: { k: 3 } }, { label: "k = 1", tree: BST, params: { k: 1 } }, { label: "k = 7", tree: BST, params: { k: 7 } }],
+      code: [
+        "int count;",
+        "int answer;",
+        "",
+        "void inorderK(TreeNode node, int k) {",
+        "    if (node == null) return;",
+        "    inorderK(node.left, k);",
+        "    if (count >= k) return;                  // answer already found below",
+        "    count++;                                 // my turn in sorted order",
+        "    if (count == k) { answer = node.val; return; }",
+        "    inorderK(node.right, k);",
+        "}",
+        "",
+        "int kthSmallest(TreeNode root, int k) {",
+        "    count = 0;",
+        "    inorderK(root, k);",
+        "    return answer;",
+        "}"], run: runKth }
+  ];
+
+  function trace(algo, text, params) {
+    var vals = parseVals(text);
+    var root = buildTree(vals);
+    var T = new Tracer(shapeOf(root));
+    algo.run(T, root, params || {}, vals);
+    return T.steps;
+  }
+
+  G.TreeEngine = { GROUPS: GROUPS, ALGOS: ALGOS, trace: trace, parseVals: parseVals };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+
+<script>
+(function () {
+  var E = window.TreeEngine;
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = "http://www.w3.org/2000/svg";
+  var algo = null, steps = [], cur = 0, timer = null, layoutCache = null;
+  var revealed = {};
+  try { revealed = JSON.parse(localStorage.getItem("tree-stepper-revealed") || "{}") || {}; } catch (e) { revealed = {}; }
+
+  // ---------- nav ----------
+  function groupOf(id) { for (var i = 0; i < E.GROUPS.length; i++) if (E.GROUPS[i].id === id) return E.GROUPS[i]; return null; }
+  function buildNav() {
+    var nav = $("nav"); nav.innerHTML = "";
+    E.GROUPS.forEach(function (g) {
+      var box = document.createElement("div"); box.className = "group";
+      box.innerHTML = "<h2>" + g.name + (g.spoiler ? ' <span class="sol">· solutions</span>' : "") + "</h2>";
+      var chips = document.createElement("div"); chips.className = "chips";
+      E.ALGOS.forEach(function (a) {
+        if (a.group !== g.id) return;
+        var b = document.createElement("button");
+        b.className = "chip"; b.dataset.id = a.id;
+        b.innerHTML = a.title + (a.sub.indexOf("LC") === 0 || a.sub.indexOf("E") === 0 ? "<small>" + a.sub + "</small>" : "");
+        b.addEventListener("click", function () { location.hash = a.id; });
+        chips.appendChild(b);
+      });
+      box.appendChild(chips); nav.appendChild(box);
+    });
+  }
+
+  function select(id) {
+    var a = null;
+    for (var i = 0; i < E.ALGOS.length; i++) if (E.ALGOS[i].id === id) a = E.ALGOS[i];
+    if (!a) a = E.ALGOS[0];
+    algo = a; stop();
+    Array.prototype.forEach.call(document.querySelectorAll(".chip[data-id]"), function (c) { c.classList.toggle("on", c.dataset.id === a.id); });
+    $("a-title").textContent = a.title;
+    $("a-sub").textContent = a.sub;
+    $("a-watch").innerHTML = "<b>Watch:</b> " + a.watch;
+    var g = groupOf(a.group);
+    var locked = g.spoiler && !revealed[a.id];
+    $("gate").hidden = !locked; $("work").hidden = locked;
+    if (locked) {
+      $("gate-text").textContent = "This page shows a complete solution to " + a.title + " (" + a.sub + "), which is in your practice list. Try writing it in the notebook or on LeetCode first, then come back to watch it run.";
+      return;
+    }
+    $("vals").value = a.tree;
+    var pbox = $("params"); pbox.innerHTML = "";
+    (a.params || []).forEach(function (p) {
+      var lab = document.createElement("label"); lab.className = "param";
+      lab.innerHTML = p.label + ' <input type="number" id="p-' + p.id + '" value="' + p.def + '">';
+      pbox.appendChild(lab);
+    });
+    var pre = $("presets"); pre.innerHTML = "";
+    (a.presets || []).forEach(function (ps) {
+      var b = document.createElement("button"); b.className = "chip"; b.textContent = ps.label;
+      b.addEventListener("click", function () {
+        $("vals").value = ps.tree;
+        if (ps.params) for (var k in ps.params) { var inp = $("p-" + k); if (inp) inp.value = ps.params[k]; }
+        run();
+      });
+      pre.appendChild(b);
+    });
+    run();
+  }
+
+  function readParams() {
+    var out = {};
+    (algo.params || []).forEach(function (p) {
+      var v = parseInt($("p-" + p.id).value, 10);
+      if (isNaN(v)) throw new Error(p.label + " must be a whole number.");
+      out[p.id] = v;
+    });
+    return out;
+  }
+
+  function run() {
+    stop();
+    try {
+      steps = E.trace(algo, $("vals").value, readParams());
+      $("err").hidden = true;
+    } catch (e) {
+      $("err").textContent = e.message; $("err").hidden = false; return;
+    }
+    layoutCache = null;
+    $("scrub").max = steps.length - 1;
+    show(0);
+  }
+
+  // ---------- code ----------
+  var KW = /\b(int|long|boolean|void|return|if|else|while|for|new|null|true|false)\b/g;
+  var TY = /\b(TreeNode|List|ArrayList|ArrayDeque|Integer|Long|Math)\b/g;
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function hl(src) {
+    var c = src.indexOf("//"), codePart = c >= 0 ? src.slice(0, c) : src, cm = c >= 0 ? src.slice(c) : "";
+    var h = esc(codePart).replace(KW, '<span class="kw">$1</span>').replace(TY, '<span class="ty">$1</span>');
+    return h + (cm ? '<span class="cm">' + esc(cm) + "</span>" : "");
+  }
+  function drawCode(line) {
+    var pre = $("code"); pre.innerHTML = "";
+    var onEl = null;
+    algo.code.forEach(function (src, i) {
+      var d = document.createElement("div");
+      d.className = "ln" + (line === i + 1 ? " on" : "");
+      d.innerHTML = '<span class="num">' + (i + 1) + "</span><span>" + (src ? hl(src) : " ") + "</span>";
+      pre.appendChild(d);
+    });
+  }
+
+  // ---------- tree ----------
+  function layout(shape, ghosts) {
+    var items = [], cursor = 0, RW = 46, GW = 28;
+    function place(key, depth, pk, side) {
+      if (key === null) {
+        if (!ghosts) return;
+        items.push({ key: pk ? pk + side : "rootnull", ghost: true, x: cursor + GW / 2, y: depth, parent: pk });
+        cursor += GW; return;
+      }
+      var n = shape.nodes[key];
+      place(n.l, depth + 1, key, "L");
+      items.push({ key: key, ghost: false, val: n.val, x: cursor + RW / 2, y: depth, parent: pk });
+      cursor += RW;
+      place(n.r, depth + 1, key, "R");
+    }
+    place(shape.root, 0, null, "");
+    var map = {}; items.forEach(function (it) { map[it.key] = it; });
+    return { items: items, map: map, width: cursor };
+  }
+  function el(tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function state(step, key, onPath) {
+    if (step.cur === key) return "cur";
+    var m = step.marks[key];
+    if (m === "hit" || m === "bad") return m;
+    if (onPath[key]) return "wait";
+    return m || "";
+  }
+  function drawTree(step) {
+    var svg = $("tree");
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    if (!layoutCache || layoutCache.shape !== step.shape) layoutCache = { shape: step.shape, L: layout(step.shape, algo.ghosts) };
+    var L = layoutCache.L, PADX = 34, PADY = 30, SY = 66;
+    if (!L.items.length) {
+      svg.setAttribute("viewBox", "0 0 240 60"); svg.setAttribute("width", 240);
+      svg.appendChild(el("text", { x: 120, y: 34, "text-anchor": "middle", "class": "empty-tree" }, "Empty tree (root is null)"));
+      return;
+    }
+    var maxY = 0; L.items.forEach(function (it) { if (it.y > maxY) maxY = it.y; });
+    var W = L.width + PADX * 2, H = maxY * SY + PADY * 2 + 16;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("width", W);
+    function P(it) { return { x: PADX + it.x, y: PADY + it.y * SY }; }
+    var onPath = {};
+    step.stack.forEach(function (f) { if (f.key) onPath[f.key] = true; });
+    if (step.queue) step.queue.forEach(function (k) { onPath[k] = true; });
+    var hidden = step.hidden || {};
+    var stackKeys = {};
+    step.stack.forEach(function (f) { if (f.key) stackKeys[f.key] = true; });
+
+    L.items.forEach(function (it) {
+      if (!it.parent || hidden[it.key] || hidden[it.parent]) return;
+      if (it.ghost && hidden[it.parent]) return;
+      var a = P(L.map[it.parent]), b = P(it);
+      var cls = "ed" + (it.ghost ? " g" : "");
+      if (stackKeys[it.key] && stackKeys[it.parent]) cls += " act";
+      if (step.marks[it.key] === "skip") cls += " skip";
+      svg.appendChild(el("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, "class": cls }));
+    });
+    L.items.forEach(function (it) {
+      if (hidden[it.key]) return;
+      var p = P(it), st = state(step, it.key, onPath);
+      var g = el("g", { "class": "nd " + (it.ghost ? "gh " : "") + st });
+      if (it.ghost) {
+        g.appendChild(el("circle", { cx: p.x, cy: p.y, r: 11 }));
+        g.appendChild(el("text", { x: p.x, y: p.y + 3, "text-anchor": "middle" }, "null"));
+      } else {
+        g.appendChild(el("circle", { cx: p.x, cy: p.y, r: 18 }));
+        g.appendChild(el("text", { x: p.x, y: p.y + 5, "text-anchor": "middle" }, String(it.val)));
+      }
+      svg.appendChild(g);
+      var bt = step.badges[it.key];
+      if (bt !== undefined) {
+        var tone = st === "bad" ? "bad" : st === "hit" ? "hit" : (step.marks[it.key] === "done" ? "done" : "");
+        var w = bt.length * 6.3 + 10, bx = it.ghost ? p.x : p.x + 20, by = it.ghost ? p.y + 22 : p.y - 19;
+        var bg = el("g", { "class": "bd " + tone });
+        bg.appendChild(el("rect", { x: bx - w / 2, y: by - 8.5, width: w, height: 16, rx: 8 }));
+        bg.appendChild(el("text", { x: bx, y: by + 3.5, "text-anchor": "middle" }, bt));
+        svg.appendChild(bg);
+      }
+    });
+
+    // Name tags: "node" on the current node, "left" / "right" on its two children (or their null spots).
+    var curItem = step.cur ? L.map[step.cur] : null;
+    if (curItem && !hidden[curItem.key]) {
+      var cp = P(curItem), cr = curItem.ghost ? 11 : 18;
+      svg.appendChild(el("text", { x: cp.x - cr - 6, y: cp.y + 4, "text-anchor": "end", "class": "tag" }, "node"));
+      if (!curItem.ghost) {
+        var sn = step.shape.nodes[curItem.key];
+        var kids = [[sn.l || curItem.key + "L", "left", "end", -1], [sn.r || curItem.key + "R", "right", "start", 1]];
+        kids.forEach(function (kd) {
+          var it = L.map[kd[0]];
+          if (!it || hidden[it.key]) return;
+          var p = P(it), r = it.ghost ? 11 : 18;
+          svg.appendChild(el("text", { x: p.x + kd[3] * (r + 6), y: p.y + 4, "text-anchor": kd[2], "class": "tag" }, kd[1]));
+        });
+      }
+    }
+  }
+
+  // ---------- state panel ----------
+  function fmt(v) { return v === undefined ? "?" : v === null ? "null" : String(v); }
+  function drawState(step) {
+    var box = $("state"), html = "";
+    if (step.vars && step.vars.length) {
+      html += "<div><h3>Variables</h3><div class='vars'>" + step.vars.map(function (p) { return "<span class='var'>" + p[0] + " = <b>" + fmt(p[1]) + "</b></span>"; }).join("") + "</div></div>";
+    }
+    if (step.arr) {
+      html += "<div><h3>vals (i points at the highlighted cell)</h3><div class='cells'>" + step.arr.items.map(function (v, i) {
+        var c = "cell" + (i < step.arr.used ? " used" : "") + (i === step.arr.ptr ? " ptr" : "");
+        return "<span class='" + c + "'>" + v + "<span class='ix'>" + i + "</span></span>";
+      }).join("") + "</div></div>";
+    }
+    if (step.queue) {
+      var q = step.queue.map(function (k, i) { return "<span class='cell" + (i === 0 ? " front" : "") + "'>" + step.shape.nodes[k].val + "</span>"; }).join("");
+      html += "<div><h3>Queue (front → back)</h3><div class='cells'>" + (q || "<span class='none'>empty</span>") + "</div></div>";
+    }
+    if (step.out) {
+      var o = step.out.items.map(function (v) { return "<span class='cell'>" + v + "</span>"; }).join("");
+      html += "<div><h3>" + step.out.label + "</h3><div class='cells'>" + (o || "<span class='none'>empty</span>") + "</div></div>";
+    }
+    if (algo.ghosts || step.stack.length) {
+      var fr = "";
+      for (var i = step.stack.length - 1; i >= 0; i--) {
+        var f = step.stack[i], parts = "";
+        for (var k in f.f) parts += "<span class='v'>" + k + " = " + (f.f[k] === undefined ? "<b>?</b>" : "<b class='set'>" + fmt(f.f[k]) + "</b>") + "</span>";
+        fr += "<div class='frame" + (i === step.stack.length - 1 ? " top" : "") + "'><span class='fn'>" + f.label + "</span>" + parts + "</div>";
+      }
+      html += "<div><h3>Call stack (top = running now)</h3><div class='stack'>" + (fr || "<span class='none'>empty, every call has returned</span>") + "</div></div>";
+    }
+    box.innerHTML = html || "<span class='none'>No state yet.</span>";
+  }
+
+  // ---------- stepping ----------
+  function show(i) {
+    if (!steps.length) return;
+    cur = Math.max(0, Math.min(steps.length - 1, i));
+    var s = steps[cur];
+    drawCode(s.line); drawTree(s); drawState(s);
+    $("say").innerHTML = s.msg;
+    $("counter").textContent = "Step " + (cur + 1) + " / " + steps.length;
+    $("scrub").value = cur;
+    $("prev").disabled = cur === 0;
+    $("next").disabled = cur === steps.length - 1;
+    if (cur === steps.length - 1) stop();
+  }
+  function play() {
+    if (timer) { stop(); return; }
+    if (cur === steps.length - 1) show(0);
+    $("play").textContent = "Pause";
+    timer = setInterval(function () { show(cur + 1); }, 1000);
+  }
+  function stop() { if (timer) clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+
+  $("run").addEventListener("click", run);
+  $("vals").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+  $("params").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+  $("next").addEventListener("click", function () { stop(); show(cur + 1); });
+  $("prev").addEventListener("click", function () { stop(); show(cur - 1); });
+  $("reset").addEventListener("click", function () { stop(); show(0); });
+  $("play").addEventListener("click", play);
+  $("scrub").addEventListener("input", function () { stop(); show(parseInt(this.value, 10)); });
+  $("reveal").addEventListener("click", function () {
+    revealed[algo.id] = true;
+    try { localStorage.setItem("tree-stepper-revealed", JSON.stringify(revealed)); } catch (e) {}
+    select(algo.id);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
+    if ($("work").hidden) return;
+    if (e.key === "ArrowRight") { stop(); show(cur + 1); e.preventDefault(); }
+    else if (e.key === "ArrowLeft") { stop(); show(cur - 1); e.preventDefault(); }
+    else if (e.key === " ") { play(); e.preventDefault(); }
+  });
+  window.addEventListener("hashchange", function () { select(location.hash.slice(1)); });
+
+  buildNav();
+  select(location.hash.slice(1) || "build");
+})();
+</script>
+</body>
+</html>

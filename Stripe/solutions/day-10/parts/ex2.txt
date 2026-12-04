@@ -1,0 +1,5 @@
+2026-02-01,task,b,Beta
+2026-02-01,subtask,x2,a,write tests
+2026-02-01,task,a,Alpha
+2026-02-01,subtask,x1,a,draft spec
+2026-02-03,subtask,y1,b,deploy

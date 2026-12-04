@@ -1,0 +1,2006 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stripe Code Walkthroughs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a step-through debugger per problem. Day/problem picker on top, explanation + controls, code left, live state right; one column on phones. */
+:root {
+  --bg: #f3f5f4; --surface: #ffffff; --ink: #17201d; --muted: #5b6a64; --line: #d8e0dc;
+  --accent: #0f766e; --accent-ink: #ffffff; --accent-soft: #d5efe9;
+  --hl: #fde68a; --hl-ink: #4a3700; --done: #e7ecea; --code-bg: #f7f9f8;
+  --bad: #b42318; --bad-soft: #fde4e1; --good: #067647; --good-soft: #dcf5e7;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1513; --surface: #17201d; --ink: #e4ece8; --muted: #93a39c; --line: #2a3631;
+    --accent: #3fbfae; --accent-ink: #06201c; --accent-soft: #1b3a35; --hl: #5c4a12; --hl-ink: #fde68a;
+    --done: #22302b; --code-bg: #131b18; --bad: #ff8a7a; --bad-soft: #3a1d1a; --good: #6fdca0; --good-soft: #15301f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1513; --surface: #17201d; --ink: #e4ece8; --muted: #93a39c; --line: #2a3631;
+  --accent: #3fbfae; --accent-ink: #06201c; --accent-soft: #1b3a35; --hl: #5c4a12; --hl-ink: #fde68a;
+  --done: #22302b; --code-bg: #131b18; --bad: #ff8a7a; --bad-soft: #3a1d1a; --good: #6fdca0; --good-soft: #15301f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+code, .code, .kv, .out, .rows { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+header h1 { font-family: var(--font-display); font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.15; margin: 0; text-wrap: balance; }
+header p { margin: 4px 0 0; color: var(--muted); max-width: 75ch; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 8px; }
+.pick { display: flex; flex-direction: column; gap: 10px; }
+.days, .probs, .examples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { font: inherit; font-size: 0.9rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.chip.day { font-weight: 600; }
+.idea { border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 8px 12px; }
+.idea b { font-family: var(--font-display); }
+.idea .trap { display: block; margin-top: 4px; font-size: 0.95rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button.btn { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+button.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.btn:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.counter { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.9rem; }
+#scrub { flex: 1 1 200px; min-width: 0; accent-color: var(--accent); }
+.explain { font-size: 1.08rem; line-height: 1.5; min-height: 3em; }
+.explain code, .idea code { font-family: var(--font-mono); font-size: 0.9em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.code { font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.6; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 0; overflow-x: auto; }
+.code .ln { display: block; white-space: pre; padding: 0 12px; border-left: 3px solid transparent; }
+.code .ln.comment { color: var(--muted); }
+.code .ln.on { background: var(--hl); color: var(--hl-ink); border-left-color: var(--accent); font-weight: 600; }
+.rows { font-family: var(--font-mono); font-size: 0.78rem; display: flex; flex-direction: column; gap: 3px; overflow-x: auto; }
+.rows div { white-space: pre; padding: 2px 6px; border-radius: 4px; }
+.rows div.on { background: var(--hl); color: var(--hl-ink); font-weight: 600; }
+.kv { font-family: var(--font-mono); font-size: 0.8rem; display: flex; flex-direction: column; gap: 4px; }
+.kv .row { display: grid; grid-template-columns: minmax(90px, max-content) minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 1px 4px; border-radius: 4px; }
+.kv .k { font-weight: 600; color: var(--muted); }
+.kv .v { white-space: pre-wrap; word-break: break-word; }
+.kv .row.on { background: var(--hl); color: var(--hl-ink); }
+.kv .row.on .k { color: var(--hl-ink); }
+.box { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin: 1px 2px 1px 0; background: var(--code-bg); }
+.box.y { background: var(--good-soft); color: var(--good); border-color: var(--good); }
+.box.n { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+.box small { color: var(--muted); margin-right: 3px; }
+.empty { color: var(--muted); font-style: italic; font-family: var(--font-body); font-size: 0.85rem; }
+.out { font-family: var(--font-mono); font-size: 0.85rem; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 2.5em; overflow-x: auto; }
+.out div { white-space: pre; }
+.out div.new { background: var(--hl); color: var(--hl-ink); border-radius: 4px; }
+.stage { border: 2px solid var(--accent); border-radius: 12px; background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.stage-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.scene { font-family: var(--font-display); font-size: 1.3rem; color: var(--accent); }
+.dots { display: flex; gap: 6px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); display: inline-block; }
+.dots i.on { background: var(--accent); }
+.stage-body { font-size: 1.15rem; line-height: 1.55; min-height: 4em; }
+.stage-body .big { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.3; text-wrap: balance; }
+.stage-body pre { font-family: var(--font-mono); font-size: 0.85rem; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 0; white-space: pre; }
+.stage-body .bullet { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); margin-top: 6px; animation: rise .35s ease both; }
+.caption { font-size: 1.05rem; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 8px 12px; min-height: 2.6em; }
+@keyframes rise { from { opacity: .2; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; animation: none !important; } }
+</style>
+
+</head><body><div class="wrap">
+  <header>
+    <h1>Stripe Code Walkthroughs</h1>
+    <p>Pick a day and a problem, then press <strong>Next</strong> (or the → key). The yellow line in the code is running now, and the panels on the right show every variable as it changes. This is the same code as your solutions book.</p>
+  </header>
+
+  <section class="panel pick" aria-label="Choose a problem">
+    <div class="days" id="days" role="group" aria-label="Day"></div>
+    <div class="probs" id="probs" role="group" aria-label="Problem"></div>
+    <div class="idea" id="idea"></div>
+    <div class="stage" id="stage" hidden>
+      <div class="stage-top"><span class="scene" id="sceneName"></span><span class="dots" id="dots"></span></div>
+      <div class="stage-body" id="stageBody"></div>
+      <div class="caption" id="caption"></div>
+      <div class="controls">
+        <button class="btn" id="vPause" type="button">Pause</button>
+        <button class="btn" id="vSkip" type="button">Skip ▶▶</button>
+        <button class="btn" id="vClose" type="button">Close video</button>
+        <label style="display:flex;gap:6px;align-items:center;font-size:0.95rem"><input type="checkbox" id="vNextProb" checked> Then play the next problem</label>
+      </div>
+    </div>
+    <div class="controls" role="group" aria-label="Audio">
+      <button class="btn primary" id="video" type="button">▶ Play as video</button>
+      <button class="btn" id="listen" type="button">🔊 Listen: problem + approach</button>
+      <button class="btn" id="hush" type="button">Stop audio</button>
+      <label style="display:flex;gap:6px;align-items:center;font-size:0.95rem"><input type="checkbox" id="narrate"> Narrate each step as I press Next</label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:0.95rem">Speed <input type="range" id="rate" min="0.7" max="1.5" step="0.1" value="1" style="width:90px"></label>
+      <span class="counter" id="audiomsg"></span>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Controls">
+    <div class="examples" id="examples" role="group" aria-label="Example" style="margin-bottom:10px"></div>
+    <div class="controls">
+      <button class="btn" id="restart" type="button">Restart</button>
+      <button class="btn" id="prev" type="button">◀ Back</button>
+      <button class="btn primary" id="next" type="button">Next ▶</button>
+      <button class="btn" id="play" type="button">Play</button>
+      <input id="scrub" type="range" min="0" value="0" aria-label="Jump to step">
+      <span class="counter" id="counter"></span>
+    </div>
+    <div class="explain" id="explain" aria-live="polite" style="margin-top:10px"></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" aria-label="Code">
+      <p class="label">The code (yellow = running now)</p>
+      <div class="code" id="code"></div>
+    </section>
+    <div class="side">
+      <section class="panel" aria-label="Input">
+        <p class="label">Input</p>
+        <div class="rows" id="rows"></div>
+      </section>
+      <section class="panel" aria-label="Variables">
+        <p class="label">Variables right now (yellow = just changed)</p>
+        <div class="kv" id="vars"></div>
+      </section>
+      <section class="panel" aria-label="Output">
+        <p class="label">Output so far</p>
+        <div class="out" id="out"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- helpers ---------- */
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function c(s) { return "<code>" + esc(s) + "</code>"; }
+function q(s) { return '"' + s + '"'; }
+function arr(a) { return "[" + a.map(x => typeof x === "string" ? q(x) : x).join(", ") + "]"; }
+function boxes(a, prefix) { return a.map((x, k) => '<span class="box"><small>' + (prefix || "") + k + "</small>" + esc(x === "" ? "␣(empty)" : x) + "</span>").join(""); }
+function set(s) { return "{" + [...s].join(", ") + "}"; }
+const H = "__html__";   // a value starting with this is raw HTML
+
+/* A tiny recorder: every problem's simulate() calls snap() at each line. */
+function recorder() {
+  const steps = []; const vars = {}; const out = []; let order = [];
+  return {
+    steps, vars, out,
+    v(name, value) { if (!(name in vars)) order.push(name); vars[name] = value; },
+    del(name) { delete vars[name]; order = order.filter(n => n !== name); },
+    snap(line, text, opts) {
+      opts = opts || {};
+      steps.push({ line, text, row: opts.row === undefined ? -1 : opts.row,
+        vars: order.filter(n => n in vars).map(n => [n, vars[n]]), on: opts.on || [], out: out.slice(), newOut: !!opts.newOut });
+    }
+  };
+}
+
+/* ---------- problems ---------- */
+const P = [];
+
+/* ===== Day 2a: Six-Column Business Rows ===== */
+P.push({
+  day: 2, id: "d2a", title: "Six-Column Business Rows",
+  idea: "Four rules are four gates in a row. Check them <b>in order</b> and <b>return at the first gate that fails</b>.",
+  trap: "Use <code>split(\",\", -1)</code> so empty fields at the end are kept. \"Half, rounded up\" is <code>(n + 1) / 2</code>.",
+  code: [
+    ["a1", "for (int i = 1; i < rows.length; i++) {          // skip header"],
+    ["a2", "    results[i - 1] = validateRow(rows[i], forbidden, ignored);"],
+    ["a3", "}"],
+    ["c", "", 1],
+    ["r0", "String validateRow(String row, ...) {"],
+    ["r1", "    String[] parts = row.split(\",\", -1);"],
+    ["r2", "    if (parts.length != 6) return \"INVALID:RULE_1\";"],
+    ["r3", "    fields[j] = parts[j].trim();  if (fields[j].isEmpty()) return \"INVALID:RULE_1\";"],
+    ["r4", "    int length = fieldFive.length();"],
+    ["r5", "    if (length < 5 || length > 31) return \"INVALID:RULE_2\";"],
+    ["r6", "    for (String word : splitIntoWords(fieldTwo))"],
+    ["r7", "        if (forbidden.contains(word.toLowerCase())) return \"INVALID:RULE_3\";"],
+    ["r8", "    Set<String> nameWords = distinctNonIgnoredWords(fieldTwo, ignored);"],
+    ["r9", "    if (nameWords.isEmpty()) return \"INVALID:RULE_4\";"],
+    ["r10", "    Set<String> otherWords = distinctNonIgnoredWords(fieldFour, ignored);"],
+    ["r11", "    otherWords.addAll(distinctNonIgnoredWords(fieldFive, ignored));"],
+    ["r12", "    for (String word : nameWords) if (otherWords.contains(word)) matches++;"],
+    ["r13", "    int needed = (nameWords.size() + 1) / 2;      // half, rounded up"],
+    ["r14", "    if (matches < needed) return \"INVALID:RULE_4\";"],
+    ["r15", "    return \"VALID\";"],
+    ["r16", "}"]
+  ],
+  examples: {
+    "Official example": { rows: ["id,name,type,description,code,status", "1,Acme LLC,vendor,Acme services,12345,active", "2,Bad Corp,vendor,Other,12345,active"], forbidden: ["bad"], ignore: ["llc", "corp"] },
+    "One row per rule": { rows: ["id,name,type,description,code,status", "1,Blue Sky,shop,,12345,x", "2,Zen Ltd,shop,Calm,123,x", "3,Red Fox,shop,Blue things,12345,x", "4,Acme LLC,vendor,Acme services,12345,active"], forbidden: ["bad"], ignore: ["llc", "corp", "ltd"] }
+  },
+  showInput: ex => ex.rows,
+  simulate(ex) {
+    const R = recorder(), forb = new Set(ex.forbidden), ign = new Set(ex.ignore);
+    R.v("forbidden", set(forb)); R.v("ignored", set(ign));
+    R.snap("a1", "The word lists become lower-case <b>sets</b> once, up front. Row 0 is the header, so the loop starts at <code>i = 1</code>.");
+    const words = t => t.trim().split(/\s+/);
+    const dn = t => { const s = new Set(); words(t).forEach(w => { const l = w.toLowerCase(); if (!ign.has(l)) s.add(l); }); return s; };
+    for (let i = 1; i < ex.rows.length; i++) {
+      const row = ex.rows[i];
+      ["parts", "fieldFive", "length", "nameWords", "otherWords", "matches", "needed"].forEach(n => R.del(n));
+      R.v("i", i);
+      R.snap("a2", "Row " + i + ": call <code>validateRow</code>.", { row: i, on: ["i"] });
+      const parts = row.split(",");
+      R.v("parts", H + boxes(parts, "f"));
+      R.snap("r1", "Split on commas, keeping empty pieces (<code>-1</code>). We get " + parts.length + " pieces.", { row: i, on: ["parts"] });
+      let res = null;
+      if (parts.length !== 6) { res = "INVALID:RULE_1"; R.snap("r2", "Not 6 pieces, so RULE_1 fails. Return straight away.", { row: i }); }
+      if (!res) {
+        R.snap("r2", "Exactly 6 pieces. RULE_1, part one: passed.", { row: i });
+        const f = parts.map(p => p.trim()); const emptyAt = f.findIndex(x => x === "");
+        if (emptyAt >= 0) { res = "INVALID:RULE_1"; R.snap("r3", "Trim each field. Field " + emptyAt + " is <b>empty</b>, so RULE_1 fails.", { row: i }); }
+        else {
+          R.snap("r3", "Trim each field. None is empty, so RULE_1 passes.", { row: i });
+          R.v("fieldFive", q(f[4])); R.v("length", f[4].length);
+          R.snap("r4", "The fifth field (index 4) is " + c(f[4]) + ", length " + f[4].length + ".", { row: i, on: ["fieldFive", "length"] });
+          if (f[4].length < 5 || f[4].length > 31) { res = "INVALID:RULE_2"; R.snap("r5", "Length " + f[4].length + " is outside 5..31, so RULE_2 fails.", { row: i }); }
+          else {
+            R.snap("r5", "Length " + f[4].length + " is inside 5..31. RULE_2 passes.", { row: i });
+            const bad = words(f[1]).find(w => forb.has(w.toLowerCase()));
+            if (bad) { R.snap("r7", "Field two " + c(f[1]) + " contains " + c(bad) + ", which is forbidden (case doesn't matter), so RULE_3 fails.", { row: i }); res = "INVALID:RULE_3"; }
+            else {
+              R.snap("r7", "No word of " + c(f[1]) + " is forbidden. RULE_3 passes.", { row: i });
+              const nw = dn(f[1]); R.v("nameWords", set(nw));
+              R.snap("r8", "Field two's distinct lower-case words, minus ignored words: " + c(set(nw)) + ".", { row: i, on: ["nameWords"] });
+              if (nw.size === 0) { res = "INVALID:RULE_4"; R.snap("r9", "No words left, so RULE_4 fails.", { row: i }); }
+              else {
+                const ow = dn(f[3]); dn(f[4]).forEach(w => ow.add(w)); R.v("otherWords", set(ow));
+                R.snap("r11", "Words of field four " + c(f[3]) + " and field five " + c(f[4]) + " together: " + c(set(ow)) + ".", { row: i, on: ["otherWords"] });
+                let m = 0; nw.forEach(w => { if (ow.has(w)) m++; }); R.v("matches", m);
+                R.snap("r12", "Count name words that also appear there: " + m + ".", { row: i, on: ["matches"] });
+                const need = Math.floor((nw.size + 1) / 2); R.v("needed", "(" + nw.size + " + 1) / 2 = " + need);
+                R.snap("r13", "We need at least half of " + nw.size + ", rounded up: " + need + ".", { row: i, on: ["needed"] });
+                if (m < need) { res = "INVALID:RULE_4"; R.snap("r14", m + " &lt; " + need + ", so RULE_4 fails.", { row: i }); }
+                else { res = "VALID"; R.snap("r15", m + " ≥ " + need + ". Every gate passed: VALID.", { row: i }); }
+              }
+            }
+          }
+        }
+      }
+      R.out.push("row " + i + ": " + res);
+      R.snap("a2", "Store " + c(res) + " for row " + i + ".", { row: i, newOut: true });
+    }
+    R.snap("a3", "Done. One label per data row.");
+    return R.steps;
+  }
+});
+
+/* ===== Day 2b: Typed CSV Records ===== */
+P.push({
+  day: 2, id: "d2b", title: "Typed CSV Records",
+  idea: "For each field: <b>empty?</b> If it's required, fail; if it's optional, skip it. <b>Not empty?</b> Check its type by hand, character by character.",
+  trap: "Don't check with <code>Double.parseDouble</code>: it accepts <code>1e3</code>, <code>NaN</code> and <code>+5</code>.",
+  code: [
+    ["t1", "boolean isValidRecord(types, required, record) {"],
+    ["t2", "    if (record.length != columnTypes.length) return false;"],
+    ["t3", "    for (int col = 0; col < record.length; col++) {"],
+    ["t4", "        String value = record[col];"],
+    ["t5", "        if (value.isEmpty()) {"],
+    ["t6", "            if (required[col]) return false;   // required but empty"],
+    ["t7", "            continue;                         // optional + empty = OK"],
+    ["t8", "        }"],
+    ["t9", "        if (!matchesType(columnTypes[col], value)) return false;"],
+    ["t10", "    }"],
+    ["t11", "    return true;"],
+    ["t12", "}"],
+    ["c", "", 1],
+    ["d1", "boolean isDecimal(String value) {"],
+    ["d2", "    int start = 0;  if (value.charAt(0) == '-') start = 1;"],
+    ["d3", "    int dot = value.indexOf('.');"],
+    ["d4", "    if (dot == -1) return isAllDigits(value, start, value.length());"],
+    ["d5", "    return isAllDigits(value, start, dot) && isAllDigits(value, dot + 1, value.length());"],
+    ["d6", "}"],
+    ["i1", "boolean isInteger(String value) {   // skip '-', then digits only"],
+    ["i2", "    int i = 0;  if (value.charAt(0) == '-') i = 1;"],
+    ["i3", "    return isAllDigits(value, i, value.length());"],
+    ["i4", "}"],
+    ["g1", "boolean isAllDigits(value, from, to) {   // non-empty and all 0-9"],
+    ["g2", "    if (from >= to) return false;"],
+    ["g3", "    for (i = from; i < to; i++) if (c < '0' || c > '9') return false;"],
+    ["g4", "    return true;"],
+    ["g5", "}"]
+  ],
+  examples: {
+    "Official example": { types: ["DECIMAL", "INTEGER"], required: [true, false], records: [["12.50", "7"], ["-3", ""], [".5", "2"], ["1e3", "4"], ["5", "2.0"]] }
+  },
+  showInput: ex => ["types:    " + arr(ex.types), "required: [" + ex.required.join(", ") + "]"].concat(ex.records.map((r, k) => "record " + k + ": " + arr(r))),
+  simulate(ex) {
+    const R = recorder();
+    const digits = (s, a, b) => { if (a >= b) return [false, "range " + a + ".." + (b - 1) + " is empty"]; for (let k = a; k < b; k++) { if (s[k] < "0" || s[k] > "9") return [false, c(s[k]) + " at index " + k + " is not a digit"]; } return [true, c(s.slice(a, b)) + " is all digits"]; };
+    ex.records.forEach((rec, r) => {
+      ["col", "value", "start", "dot"].forEach(n => R.del(n));
+      R.v("record", H + boxes(rec, "c"));
+      R.snap("t1", "Record " + r + ": " + c(arr(rec)) + ".", { row: r + 2, on: ["record"] });
+      let ok = true;
+      if (rec.length !== ex.types.length) { ok = false; R.snap("t2", "Wrong number of fields: false.", { row: r + 2 }); }
+      else {
+        R.snap("t2", rec.length + " fields, " + ex.types.length + " types. Same count, so keep going.", { row: r + 2 });
+        for (let col = 0; col < rec.length && ok; col++) {
+          const val = rec[col]; R.v("col", col); R.v("value", q(val));
+          R.snap("t4", "Column " + col + " is type " + c(ex.types[col]) + (ex.required[col] ? " (required)" : " (optional)") + ". Value " + c(q(val)) + ".", { row: r + 2, on: ["col", "value"] });
+          if (val === "") {
+            if (ex.required[col]) { ok = false; R.snap("t6", "Empty but <b>required</b>: false.", { row: r + 2 }); }
+            else R.snap("t7", "Empty and optional, so there's nothing to type-check. <code>continue</code>.", { row: r + 2 });
+            continue;
+          }
+          const t = ex.types[col];
+          if (t === "DECIMAL") {
+            const st = val[0] === "-" ? 1 : 0; R.v("start", st);
+            R.snap("d2", st ? "It starts with <code>-</code>, so digits start at index 1." : "No minus sign, so digits start at index 0.", { row: r + 2, on: ["start"] });
+            const dot = val.indexOf("."); R.v("dot", dot);
+            R.snap("d3", dot === -1 ? "No <code>.</code> found: <code>dot = -1</code>." : "Found <code>.</code> at index " + dot + ".", { row: r + 2, on: ["dot"] });
+            let res;
+            if (dot === -1) { const d = digits(val, st, val.length); res = d[0]; R.snap("d4", "A whole number: " + d[1] + ", so the result is " + d[0] + ".", { row: r + 2 }); }
+            else { const a = digits(val, st, dot), b = a[0] ? digits(val, dot + 1, val.length) : [false, "(not checked)"]; res = a[0] && b[0]; R.snap("d5", "Before the dot: " + a[1] + ". After the dot: " + b[1] + ". Result: " + res + ".", { row: r + 2 }); }
+            if (!res) { ok = false; R.snap("t9", "The type doesn't match: false.", { row: r + 2 }); }
+            else R.snap("t9", "DECIMAL matches. Next column.", { row: r + 2 });
+          } else {
+            const st = val[0] === "-" ? 1 : 0; const d = digits(val, st, val.length);
+            R.snap("i3", "INTEGER: skip a leading <code>-</code>, then " + d[1] + ".", { row: r + 2 });
+            if (!d[0]) { ok = false; R.snap("t9", "The type doesn't match: false.", { row: r + 2 }); }
+            else R.snap("t9", "INTEGER matches. Next column.", { row: r + 2 });
+          }
+        }
+        if (ok) R.snap("t11", "Every column passed: true.", { row: r + 2 });
+      }
+      R.out.push("record " + r + " → " + ok);
+      R.snap(ok ? "t11" : "t12", "Record " + r + " is " + c(String(ok)) + ".", { row: r + 2, newOut: true });
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 3a: Timestamped Messages ===== */
+P.push({
+  day: 3, id: "d3a", title: "Timestamped Message Records",
+  idea: "Split on tab. Piece 0 is the date, which you <b>skip by position</b>. Then you need exactly 5 pieces left, each non-empty after <code>trim()</code>.",
+  trap: "Use <code>split(\"\\t\", -1)</code>, or an empty last field disappears. Never check the date's format.",
+  code: [
+    ["m1", "boolean isValidLine(String line) {"],
+    ["m2", "    String[] pieces = line.split(\"\\t\", -1);"],
+    ["m3", "    int recordFieldCount = pieces.length - 1;      // minus the date"],
+    ["m4", "    if (recordFieldCount != 5) return false;"],
+    ["m5", "    for (int i = 1; i < pieces.length; i++) {"],
+    ["m6", "        if (pieces[i].trim().isEmpty()) return false;"],
+    ["m7", "    }"],
+    ["m8", "    return true;"],
+    ["m9", "}"]
+  ],
+  examples: {
+    "Official example": { lines: ["2026-01-17T10:00:00Z\talice\tmessage\tfile-1\tready\thello", "2026-01-17T10:01:00Z\t\tmessage\tfile-2\tready\thi", "2026-01-17T10:02:00Z\tbob\tmessage\tfile-3\tready"] },
+    "Empty last field": { lines: ["t\tann\ttype\tpath\tok\t", "t\tann\ttype\tpath\t   \tnote"] }
+  },
+  showInput: ex => ex.lines.map(l => l.replace(/\t/g, " ⇥ ")),
+  simulate(ex) {
+    const R = recorder();
+    ex.lines.forEach((line, r) => {
+      ["i"].forEach(n => R.del(n));
+      const p = line.split("\t");
+      R.v("pieces", H + boxes(p, "p"));
+      R.snap("m2", "Line " + r + ": split on the tab character (⇥) and keep empty pieces. " + p.length + " pieces.", { row: r, on: ["pieces"] });
+      R.v("recordFieldCount", p.length + " - 1 = " + (p.length - 1));
+      R.snap("m3", "Piece 0 is the date. We don't look at it, so the record has " + (p.length - 1) + " fields.", { row: r, on: ["recordFieldCount"] });
+      let ok = true;
+      if (p.length - 1 !== 5) { ok = false; R.snap("m4", (p.length - 1) + " is not 5: false.", { row: r }); }
+      else {
+        R.snap("m4", "Exactly 5 fields. Now check each one.", { row: r });
+        for (let i = 1; i < p.length; i++) {
+          R.v("i", i);
+          if (p[i].trim() === "") { ok = false; R.snap("m6", "pieces[" + i + "] is " + c(q(p[i])) + ", which is empty after <code>trim()</code>: false.", { row: r, on: ["i"] }); break; }
+          R.snap("m6", "pieces[" + i + "] = " + c(q(p[i])) + " has content.", { row: r, on: ["i"] });
+        }
+        if (ok) R.snap("m8", "All 5 fields have content: true.", { row: r });
+      }
+      R.out.push("line " + r + " → " + ok);
+      R.snap(ok ? "m8" : "m9", "Line " + r + " is " + c(String(ok)) + ".", { row: r, newOut: true });
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 3b: Project and Filter ===== */
+P.push({
+  day: 3, id: "d3b", title: "Project and Filter Records",
+  idea: "Turn every field <b>name</b> into a column <b>number</b> once. After that, each record is a quick check by index, and you copy out the selected columns.",
+  trap: "<b>Validate first</b>: an unknown field name returns <code>[[\"INVALID\"]]</code>, even when there are no records. No filters means every record matches.",
+  code: [
+    ["p1", "Map<String, Integer> columnOf = new HashMap<>();"],
+    ["p2", "for (j...) columnOf.put(fieldNames[j], j);"],
+    ["p3", "for (k...) {                                  // selected names -> columns"],
+    ["p4", "    Integer column = columnOf.get(selectedFields[k]);"],
+    ["p5", "    if (column == null) return INVALID;"],
+    ["p6", "    selectedColumns[k] = column;"],
+    ["p7", "}"],
+    ["p8", "for (f...) {                                  // filter names -> columns"],
+    ["p9", "    Integer column = columnOf.get(filters[f][0]);"],
+    ["p10", "    if (column == null) return INVALID;"],
+    ["p11", "    filterColumns[f] = column;  filterValues[f] = filters[f][1];"],
+    ["p12", "}"],
+    ["p13", "for (String[] record : records) {"],
+    ["p14", "    if (matchesAllFilters(record, filterColumns, filterValues))"],
+    ["p15", "        output.add(project(record, selectedColumns));"],
+    ["p16", "}"],
+    ["c", "", 1],
+    ["f1", "boolean matchesAllFilters(record, cols, vals) {"],
+    ["f2", "    for (f...) if (!record[cols[f]].equals(vals[f])) return false;"],
+    ["f3", "    return true;"],
+    ["f4", "}"]
+  ],
+  examples: {
+    "Official example": { fields: ["name", "email", "country", "tier"], records: [["Ada", "ada@example.com", "US", "pro"], ["Ben", "ben@example.com", "CA", "pro"], ["Cy", "cy@example.com", "US", "basic"]], selected: ["name", "email"], filters: [["country", "US"], ["tier", "pro"]] },
+    "Unknown field": { fields: ["name", "team"], records: [["Ana", "risk"]], selected: ["name"], filters: [["country", "US"]] }
+  },
+  showInput: ex => ["fieldNames: " + arr(ex.fields)].concat(ex.records.map((r, k) => "record " + k + ": " + arr(r)), ["selected: " + arr(ex.selected), "filters:  " + ex.filters.map(f => f[0] + "=" + f[1]).join(", ")]),
+  simulate(ex) {
+    const R = recorder(), col = {};
+    ex.fields.forEach((f, j) => col[f] = j);
+    R.v("columnOf", "{" + ex.fields.map((f, j) => f + "=" + j).join(", ") + "}");
+    R.snap("p2", "Build the name → column map once. Now any field name gives its column in one lookup.", { on: ["columnOf"] });
+    const sc = [];
+    for (const s of ex.selected) {
+      if (!(s in col)) { R.snap("p5", "Selected field " + c(s) + " isn't in the map, so return INVALID.", {}); R.out.push('[["INVALID"]]'); R.snap("p5", "Done.", { newOut: true }); return R.steps; }
+      sc.push(col[s]); R.v("selectedColumns", arr(sc));
+      R.snap("p6", c(s) + " → column " + col[s] + ".", { on: ["selectedColumns"] });
+    }
+    const fc = [], fv = [];
+    for (const f of ex.filters) {
+      if (!(f[0] in col)) { R.snap("p10", "Filter field " + c(f[0]) + " doesn't exist, so return <b>INVALID</b>. We haven't looked at a single record.", {}); R.out.push('[["INVALID"]]'); R.snap("p10", "Done.", { newOut: true }); return R.steps; }
+      fc.push(col[f[0]]); fv.push(f[1]); R.v("filterColumns", arr(fc)); R.v("filterValues", arr(fv));
+      R.snap("p11", "Filter " + c(f[0] + "=" + f[1]) + " → check column " + col[f[0]] + " for " + c(f[1]) + ".", { on: ["filterColumns", "filterValues"] });
+    }
+    ex.records.forEach((rec, r) => {
+      R.v("record", H + boxes(rec, ""));
+      R.snap("p13", "Record " + r + ".", { row: r + 1, on: ["record"] });
+      let ok = true;
+      for (let k = 0; k < fc.length; k++) {
+        const got = rec[fc[k]];
+        if (got !== fv[k]) { ok = false; R.snap("f2", "record[" + fc[k] + "] is " + c(got) + ", not " + c(fv[k]) + ". This filter fails, so stop.", { row: r + 1 }); break; }
+        R.snap("f2", "record[" + fc[k] + "] is " + c(got) + ", which equals " + c(fv[k]) + ". ✓", { row: r + 1 });
+      }
+      if (ok) { const row = sc.map(k => rec[k]); R.out.push(arr(row)); R.snap("p15", "Every filter passed. Copy out the selected columns " + c(arr(sc)) + " → " + c(arr(row)) + ".", { row: r + 1, newOut: true }); }
+      else R.snap("p14", "Skip record " + r + ".", { row: r + 1 });
+    });
+    R.snap("p16", "Done. Records stay in input order.");
+    return R.steps;
+  }
+});
+
+/* ===== Day 4 helpers ===== */
+function csvRows(header, rows) { return [header].concat(rows); }
+function colMap(header) { const m = {}; header.split(",").forEach((h, k) => m[h] = k); return m; }
+
+/* ===== Day 4a: Fee Calculator Parts 1-2 ===== */
+P.push({
+  day: 4, id: "d4a", title: "Fee Calculator, Parts 1–2",
+  idea: "Each row's fee depends <b>only on that row</b>. Read a row: if it isn't <code>payment_completed</code>, the fee is 0. Otherwise pick the rate with an if-chain and compute <code>amount * bps / 10000 + fixed</code>.",
+  trap: "Use basis points (290 = 2.9%) so no <code>double</code> is involved. Check <b>Ireland first</b>, before the standard rate.",
+  code: [
+    ["h1", "String[] header = lines[0].split(\",\", -1);"],
+    ["h2", "for (i...) col.put(header[i], i);          // column NAME -> index"],
+    ["l1", "for (int i = 1; i < lines.length; i++) {"],
+    ["l2", "    String[] f = lines[i].split(\",\", -1);"],
+    ["l3", "    long amount = ...; country, provider, status = f[col.get(...)];"],
+    ["l4", "    if (status.equals(\"payment_completed\")) fee = feeFor(amount, provider, country);"],
+    ["l5", "    else fee = 0;                              // failed / pending"],
+    ["l6", "    output.add(id + \",\" + type + \",\" + provider + \",\" + fee);"],
+    ["l7", "}"],
+    ["c", "", 1],
+    ["f0", "long feeFor(amount, provider, country) {"],
+    ["f1", "    if (ie && card)          { rateBps = 190; fixed = 20; }"],
+    ["f2", "    else if (ie && klarna)   { rateBps = 250; fixed = 40; }"],
+    ["f3", "    else if (card)           { rateBps = 290; fixed = 30; }"],
+    ["f4", "    else if (klarna)         { rateBps = 350; fixed = 50; }"],
+    ["f5", "    else if (bank_transfer)  { rateBps = 80;  fixed = 0;  }"],
+    ["f6", "    return amount * rateBps / 10000 + fixedCents;   // integer division = floor"],
+    ["f7", "}"]
+  ],
+  examples: {
+    "Official example": { header: "id,reference,amount,currency,date,merchant_id,buyer_country,transaction_type,payment_provider,status",
+      rows: ["py_1,1,1000,eur,2024-12-24,acct_1,ie,payment,card,payment_completed", "py_2,2,2500,eur,2024-12-24,acct_2,de,payment,card,payment_failed", "py_3,3,3400,eur,2024-12-25,acct_2,ie,payment,klarna,payment_completed", "py_4,4,5000,eur,2024-12-25,acct_1,fr,payment,bank_transfer,payment_completed", "py_5,5,2000,eur,2024-12-26,acct_1,ie,payment,card,payment_pending"] }
+  },
+  showInput: ex => csvRows(ex.header, ex.rows),
+  simulate(ex) {
+    const R = recorder(), col = colMap(ex.header);
+    R.v("col", "{id=0, amount=2, buyer_country=6, payment_provider=8, status=9, ...}");
+    R.snap("h2", "Find each column by its <b>name</b> in the header. If the columns are reordered, the code still works.", { row: 0, on: ["col"] });
+    R.out.push("id,transaction_type,payment_provider,fee");
+    ex.rows.forEach((line, r) => {
+      const f = line.split(","); const amount = +f[col.amount], country = f[col.buyer_country], prov = f[col.payment_provider], st = f[col.status];
+      R.v("amount", amount); R.v("country", q(country)); R.v("provider", q(prov)); R.v("status", q(st)); R.del("rateBps"); R.del("fixed"); R.del("fee");
+      R.snap("l3", "Row " + (r + 1) + ": pull the fields by column name.", { row: r + 1, on: ["amount", "country", "provider", "status"] });
+      let fee = 0;
+      if (st !== "payment_completed") { R.v("fee", 0); R.snap("l5", "Status is " + c(st) + ", not completed, so the fee is <b>0</b>.", { row: r + 1, on: ["fee"] }); }
+      else {
+        R.snap("l4", "Completed, so call <code>feeFor</code>.", { row: r + 1 });
+        let bps, fx, ln;
+        if (country === "ie" && prov === "card") { bps = 190; fx = 20; ln = "f1"; }
+        else if (country === "ie" && prov === "klarna") { bps = 250; fx = 40; ln = "f2"; }
+        else if (prov === "card") { bps = 290; fx = 30; ln = "f3"; }
+        else if (prov === "klarna") { bps = 350; fx = 50; ln = "f4"; }
+        else { bps = 80; fx = 0; ln = "f5"; }
+        R.v("rateBps", bps); R.v("fixed", fx);
+        R.snap(ln, "The if-chain picks " + c(country + " + " + prov) + ": " + (bps / 100) + "% (" + bps + " bps) plus " + fx + " cents.", { row: r + 1, on: ["rateBps", "fixed"] });
+        fee = Math.floor(amount * bps / 10000) + fx; R.v("fee", amount + " × " + bps + " / 10000 + " + fx + " = " + fee);
+        R.snap("f6", amount + " × " + bps + " = " + (amount * bps) + "; divided by 10000 is " + Math.floor(amount * bps / 10000) + " (rounded down); plus " + fx + " = <b>" + fee + "</b>.", { row: r + 1, on: ["fee"] });
+      }
+      R.out.push(f[col.id] + "," + f[col.transaction_type] + "," + prov + "," + fee);
+      R.snap("l6", "Write the output line.", { row: r + 1, newOut: true });
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 4b: Volume Discounts ===== */
+P.push({
+  day: 4, id: "d4b", title: "Volume Discounts",
+  idea: "Now the fee depends on <b>history</b>. Keep <code>successCount[merchant]</code>. For each completed row: <b>READ</b> the count, <b>DECIDE</b> the discount from <code>before + 1</code>, then <b>UPDATE</b> the count.",
+  trap: "Read → decide → update, in that order. Failed rows don't count. Apply the discount first and round down once at the end.",
+  code: [
+    ["v1", "Map<String, Integer> successCount = new HashMap<>();"],
+    ["v2", "for (each row) {"],
+    ["v3", "    if (status.equals(\"payment_completed\")) {"],
+    ["v4", "        int before = 0;"],
+    ["v5", "        if (successCount.containsKey(merchant)) before = successCount.get(merchant);   // READ"],
+    ["v6", "        int paymentNumber = before + 1;"],
+    ["v7", "        int discountPercent = discountFor(paymentNumber);                      // DECIDE"],
+    ["v8", "        int[] rule = findRule(feeTable, country, provider);   // country|provider, else default"],
+    ["v9", "        fee = (amount * bps + fixed * 10000) * (100 - discount) / 1000000;"],
+    ["v10", "        successCount.put(merchant, paymentNumber);                            // UPDATE"],
+    ["v11", "    } else fee = 0;                       // failed: fee 0, count unchanged"],
+    ["v12", "}"],
+    ["c", "", 1],
+    ["d1", "int discountFor(n) { n<=10: 0   n<=50: 10   n<=100: 15   else 20 }"]
+  ],
+  examples: {
+    "11th success gets 10% off": { header: "id,merchant_id,buyer_country,payment_provider,amount,status",
+      rows: Array.from({ length: 10 }, (_, k) => "t" + (k + 1) + ",m1,ie,card,1500,payment_completed").concat(["t11,m1,ie,card,1500,payment_failed", "t12,m1,ie,card,1500,payment_completed"]),
+      table: { "ie|card": [190, 20], "default|card": [290, 30] } }
+  },
+  showInput: ex => csvRows(ex.header, ex.rows).concat(["feeTable: ie|card → 190 bps + 20,  default|card → 290 + 30"]),
+  simulate(ex) {
+    const R = recorder(), cnt = {};
+    R.v("successCount", "{}");
+    R.snap("v1", "An empty map: merchant → number of <b>successful</b> payments so far.", { on: ["successCount"] });
+    ex.rows.forEach((line, r) => {
+      const f = line.split(","); const m = f[1], ctry = f[2], prov = f[3], amt = +f[4], st = f[5];
+      ["before", "paymentNumber", "discountPercent", "rule", "fee"].forEach(n => R.del(n));
+      if (st !== "payment_completed") {
+        R.v("fee", 0);
+        R.snap("v11", f[0] + " is " + c(st) + ": fee 0, and the count is <b>not</b> changed. It stays " + (cnt[m] || 0) + ".", { row: r + 1, on: ["fee"] });
+        R.out.push(f[0] + ",fee 0"); R.snap("v12", "Output.", { row: r + 1, newOut: true }); return;
+      }
+      const before = cnt[m] || 0; R.v("before", before);
+      R.snap("v5", f[0] + ": <b>READ</b>. " + m + " has made " + before + " successful payments before this one.", { row: r + 1, on: ["before"] });
+      const n = before + 1, d = n <= 10 ? 0 : n <= 50 ? 10 : n <= 100 ? 15 : 20;
+      R.v("paymentNumber", n); R.v("discountPercent", d + "%");
+      R.snap("v7", "<b>DECIDE</b>. This is payment #" + n + ", so the discount is " + d + "%" + (n === 11 ? ". The 11th success is the first one with a discount!" : "."), { row: r + 1, on: ["paymentNumber", "discountPercent"] });
+      const rule = ex.table[ctry + "|" + prov] || ex.table["default|" + prov]; R.v("rule", "{" + rule[0] + " bps, " + rule[1] + "}");
+      const fee = Math.floor((amt * rule[0] + rule[1] * 10000) * (100 - d) / 1000000); R.v("fee", fee);
+      R.snap("v9", "(" + amt + "×" + rule[0] + " + " + rule[1] + "×10000) × " + (100 - d) + " / 1000000 = <b>" + fee + "</b>. Everything is multiplied up first and divided once.", { row: r + 1, on: ["rule", "fee"] });
+      cnt[m] = n; R.v("successCount", "{" + m + "=" + n + "}");
+      R.snap("v10", "<b>UPDATE</b>. Only now does " + m + "'s count become " + n + ".", { row: r + 1, on: ["successCount"] });
+      R.out.push(f[0] + ",fee " + fee); R.snap("v12", "Output.", { row: r + 1, newOut: true });
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 4c: Fee Waiver ===== */
+P.push({
+  day: 4, id: "d4c", title: "Merchant/Provider Waiver",
+  idea: "Remember <code>volume[merchant|provider]</code>, the total of <b>earlier</b> completed payments. If that earlier total is <b>&gt; 10000</b>, the fee is 0. Then add this payment.",
+  trap: "Strictly <code>&gt;</code>: exactly 10000 is still charged. Use the total <b>before</b> this payment. The key is the pair, so bank volume doesn't count for card.",
+  code: [
+    ["w1", "Map<String, Long> volume = new HashMap<>();     // \"merchant|provider\" -> earlier total"],
+    ["w2", "for (each row) {"],
+    ["w3", "    if (status.equals(\"payment_completed\")) {"],
+    ["w4", "        String key = merchant + \"|\" + provider;"],
+    ["w5", "        long earlierVolume = 0;"],
+    ["w6", "        if (volume.containsKey(key)) earlierVolume = volume.get(key);   // READ"],
+    ["w7", "        if (earlierVolume > WAIVER_THRESHOLD) fee = 0;                 // DECIDE"],
+    ["w8", "        else fee = amount * rateTop / rateBottom + fixed;   // 0.02 = 2/100"],
+    ["w9", "        volume.put(key, earlierVolume + amount);                       // UPDATE"],
+    ["w10", "    } else fee = 0;"],
+    ["w11", "}"]
+  ],
+  examples: {
+    "Official example 1": { header: "id,amount,transaction_type,payment_provider,status,merchant_id", rows: ["p1,6000,payment,card,payment_completed,m1", "p2,5000,payment,card,payment_completed,m1", "p3,100,payment,card,payment_completed,m1", "p4,100,payment,card,payment_completed,m2"], rules: { card: [2, 100, 30] }, ruleText: "card,0.02,30" },
+    "Official example 2": { header: "id,amount,transaction_type,payment_provider,status,merchant_id", rows: ["a,11000,payment,card,payment_completed,m1", "b,500,payment,bank,payment_completed,m1", "c,100,payment,card,payment_failed,m1", "d,100,payment,card,payment_completed,m1"], rules: { card: [1, 100, 10], bank: [5, 1000, 0] }, ruleText: "card,0.01,10   bank,0.005,0" }
+  },
+  showInput: ex => csvRows(ex.header, ex.rows).concat(["feeRules: " + ex.ruleText]),
+  simulate(ex) {
+    const R = recorder(), vol = {}; const show = () => "{" + Object.keys(vol).map(k => k + "=" + vol[k]).join(", ") + "}";
+    R.v("volume", "{}"); R.snap("w1", "An empty map: <code>merchant|provider</code> → amount already done.", { on: ["volume"] });
+    ex.rows.forEach((line, r) => {
+      const f = line.split(","); const id = f[0], amt = +f[1], prov = f[3], st = f[4], m = f[5];
+      ["key", "earlierVolume", "fee"].forEach(n => R.del(n));
+      if (st !== "payment_completed") { R.v("fee", 0); R.snap("w10", id + " failed: fee 0, and volume is not changed.", { row: r + 1, on: ["fee"] }); R.out.push(id + "," + prov + ",0"); R.snap("w11", "Output.", { row: r + 1, newOut: true }); return; }
+      const key = m + "|" + prov; R.v("key", q(key));
+      R.snap("w4", id + ": the key is the <b>pair</b> " + c(key) + ".", { row: r + 1, on: ["key"] });
+      const ev = vol[key] || 0; R.v("earlierVolume", ev);
+      R.snap("w6", "<b>READ</b>: earlier volume for " + c(key) + " is " + ev + ".", { row: r + 1, on: ["earlierVolume"] });
+      let fee;
+      if (ev > 10000) { fee = 0; R.v("fee", 0); R.snap("w7", ev + " &gt; 10000, so this payment is <b>waived</b>: fee 0.", { row: r + 1, on: ["fee"] }); }
+      else { const ru = ex.rules[prov]; fee = Math.floor(amt * ru[0] / ru[1]) + ru[2]; R.v("fee", amt + " × " + ru[0] + "/" + ru[1] + " + " + ru[2] + " = " + fee); R.snap("w8", ev + " is not &gt; 10000, so charge normally. Fee <b>" + fee + "</b>.", { row: r + 1, on: ["fee"] }); }
+      vol[key] = ev + amt; R.v("volume", show());
+      R.snap("w9", "<b>UPDATE</b>: " + c(key) + " is now " + vol[key] + ". The payment that pushes it over 10000 was still charged.", { row: r + 1, on: ["volume"] });
+      R.out.push(id + "," + prov + "," + fee); R.snap("w11", "Output.", { row: r + 1, newOut: true });
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 4d: Channel Tiers ===== */
+P.push({
+  day: 4, id: "d4d", title: "Channel Volume Tiers",
+  idea: "Two maps. <code>tiers[provider|country]</code> is a <b>TreeMap</b> from threshold to {bps, fixed}. <code>volume[merchant|provider|country]</code> is the prior total. <code>floorEntry(prior)</code> gives the tier.",
+  trap: "<code>floorEntry</code> is ≤, so a prior volume of exactly 10000 uses the 10000 tier. Tier rows can arrive unsorted, and the TreeMap sorts them.",
+  code: [
+    ["c1", "for (String[] row : feeTiers) tiersByChannel[provider|country].put(minPriorVolume, {bps, fixed});"],
+    ["c2", "for (each completed row) {"],
+    ["c3", "    String channel = merchant + \"|\" + provider + \"|\" + country;"],
+    ["c4", "    long priorVolume = 0;  if (volume.containsKey(channel)) priorVolume = volume.get(channel);"],
+    ["c5", "    long[] tier = tiers.floorEntry(priorVolume).getValue();   // biggest threshold <= prior"],
+    ["c6", "    fee = amount * tier[0] / 10000 + tier[1];"],
+    ["c7", "    volume.put(channel, priorVolume + amount);"],
+    ["c8", "}"]
+  ],
+  examples: {
+    "Official example 1": { header: "id,merchant_id,payment_provider,buyer_country,status,amount", rows: ["t1,m1,card,us,payment_completed,6000", "t2,m1,card,us,payment_completed,5000", "t3,m1,card,us,payment_completed,1000", "t4,m1,card,ca,payment_completed,1000"], tiers: [["card", "us", 0, 300, 30], ["card", "us", 10000, 200, 20], ["card", "ca", 0, 250, 25]] }
+  },
+  showInput: ex => csvRows(ex.header, ex.rows).concat(["tiers: " + ex.tiers.map(t => t[0] + "|" + t[1] + " ≥" + t[2] + " → " + t[3] + "bps+" + t[4]).join(",  ")]),
+  simulate(ex) {
+    const R = recorder(), T = {}, vol = {};
+    ex.tiers.forEach(t => { const k = t[0] + "|" + t[1]; (T[k] = T[k] || []).push([t[2], t[3], t[4]]); T[k].sort((a, b) => a[0] - b[0]); });
+    R.v("tiersByChannel", Object.keys(T).map(k => k + " → {" + T[k].map(x => x[0] + "→[" + x[1] + "," + x[2] + "]").join(", ") + "}").join("\n"));
+    R.snap("c1", "Load the tiers. Each channel's TreeMap is <b>sorted by threshold</b>.", { on: ["tiersByChannel"] });
+    ex.rows.forEach((line, r) => {
+      const f = line.split(","); const id = f[0], m = f[1], prov = f[2], ctry = f[3], amt = +f[5];
+      const ch = m + "|" + prov + "|" + ctry; R.v("channel", q(ch));
+      R.snap("c3", id + ": channel " + c(ch) + ".", { row: r + 1, on: ["channel"] });
+      const pv = vol[ch] || 0; R.v("priorVolume", pv);
+      R.snap("c4", "Volume <b>before</b> this payment: " + pv + ".", { row: r + 1, on: ["priorVolume"] });
+      const list = T[prov + "|" + ctry]; let tier = list[0]; list.forEach(x => { if (x[0] <= pv) tier = x; });
+      R.v("tier", "threshold " + tier[0] + " → [" + tier[1] + " bps, " + tier[2] + "]");
+      R.snap("c5", "<code>floorEntry(" + pv + ")</code> gives the biggest threshold ≤ " + pv + ": <b>" + tier[0] + "</b>.", { row: r + 1, on: ["tier"] });
+      const fee = Math.floor(amt * tier[1] / 10000) + tier[2]; R.v("fee", fee);
+      R.snap("c6", amt + " × " + tier[1] + " / 10000 + " + tier[2] + " = <b>" + fee + "</b>.", { row: r + 1, on: ["fee"] });
+      vol[ch] = pv + amt; R.v("volume", "{" + Object.keys(vol).map(k => k + "=" + vol[k]).join(", ") + "}");
+      R.out.push(id + "," + fee);
+      R.snap("c7", "Add this amount after the fee is calculated. " + c(ch) + " is now " + vol[ch] + ".", { row: r + 1, on: ["volume"], newOut: true });
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 5a: Shipping Part 1 ===== */
+P.push({
+  day: 5, id: "d5a", title: "Shipping Cost Part 1",
+  idea: "A price lookup plus a running total. Store <code>\"country|product\"</code> → unit cost, then add <code>quantity × cost</code> for each item.",
+  trap: "Use the <b>order's</b> country for every item. <code>trim()</code> before <code>parseLong</code>.",
+  code: [
+    ["s1", "for (String rule : rules) costPerUnit.put(ruleCountry + \"|\" + product, cost);"],
+    ["s2", "long total = 0;"],
+    ["s3", "for (String item : items) {"],
+    ["s4", "    product = parts[0];  quantity = parts[1];"],
+    ["s5", "    Long cost = costPerUnit.get(country + \"|\" + product);"],
+    ["s6", "    total = total + quantity * cost;"],
+    ["s7", "}"],
+    ["s8", "return (int) total;"]
+  ],
+  examples: { "Official example (US)": { country: "US", items: ["mouse,20", "laptop,5"], rules: ["US,mouse,550", "US,laptop,1000", "CA,mouse,750", "CA,laptop,1100"] } },
+  showInput: ex => ["country = " + q(ex.country)].concat(ex.items.map(x => "item: " + x), ex.rules.map(x => "rule: " + x)),
+  simulate(ex) {
+    const R = recorder(), map = {};
+    ex.rules.forEach(x => { const p = x.split(","); map[p[0] + "|" + p[1]] = +p[2]; });
+    R.v("costPerUnit", "{" + Object.keys(map).map(k => k + "=" + map[k]).join(", ") + "}");
+    R.snap("s1", "Load every rule into one map, keyed by <code>country|product</code>.", { on: ["costPerUnit"] });
+    let total = 0; R.v("total", 0); R.snap("s2", "Start the total at 0.", { on: ["total"] });
+    ex.items.forEach((it, r) => {
+      const p = it.split(","); const cost = map[ex.country + "|" + p[0]];
+      R.v("lookup", q(ex.country + "|" + p[0]) + " → " + cost);
+      R.snap("s5", "Item " + c(it) + ": look up " + c(ex.country + "|" + p[0]) + " → " + cost + " per unit.", { row: r + 1, on: ["lookup"] });
+      total += +p[1] * cost; R.v("total", total);
+      R.snap("s6", p[1] + " × " + cost + " = " + (+p[1] * cost) + ". The total is now <b>" + total + "</b>.", { row: r + 1, on: ["total"] });
+    });
+    R.out.push(String(total)); R.snap("s8", "Return " + total + ".", { newOut: true });
+    return R.steps;
+  }
+});
+
+/* ===== Day 5b/5c: Shipping Part 2 and 3 (your code) ===== */
+function shipSim(ex, mixed) {
+  const R = recorder(), tiers = {}; const off = mixed ? 1 : 0;
+  ex.rules.forEach((x, k) => {
+    const cr = x.split(",");
+    if (cr[0] !== ex.country) { R.snap("b5", "Rule " + c(x) + " is for " + cr[0] + ", not " + ex.country + ". Skip it.", { row: 1 + ex.items.length + k }); return; }
+    const p = cr[1], mn = +cr[2 + off]; (tiers[p] = tiers[p] || {})[mn] = cr;
+    R.v("tiers", Object.keys(tiers).map(pp => pp + " → {" + Object.keys(tiers[pp]).sort((a, b) => a - b).map(m => m + " → [" + tiers[pp][m].join(",") + "]").join(", ") + "}").join("\n"));
+    R.snap("b6", "Put " + c(x) + " under " + c(p) + ", keyed by minQuantity " + mn + ". The TreeMap keeps each product's tiers sorted.", { row: 1 + ex.items.length + k, on: ["tiers"] });
+  });
+  let total = 0; R.v("total", 0);
+  ex.items.forEach((it, r) => {
+    const cu = it.split(","); const prod = cu[0]; let rem = +cu[1];
+    R.v("remaining", rem); R.del("finalq");
+    R.snap("b9", "Item " + c(it) + ": " + rem + " units still to price.", { row: 1 + r, on: ["remaining"] });
+    const keys = Object.keys(tiers[prod]).map(Number).sort((a, b) => a - b);
+    for (const mn of keys) {
+      if (rem === 0) { R.snap("b11", "remaining is 0, so <code>break</code>.", { row: 1 + r }); break; }
+      const cr = tiers[prod][mn]; const type = mixed ? cr[2] : "incremental", mx = cr[3 + off], amt = +cr[4 + off];
+      let fq;
+      if (mx === "*") { fq = rem; } else { fq = Math.min(rem, +mx - mn); }
+      R.v("finalq", mx === "*" ? "no limit → " + fq : "min(" + rem + ", " + mx + " − " + mn + ") = " + fq);
+      R.snap(mx === "*" ? "b13" : "b15", "Tier [" + mn + ", " + mx + ")" + (mixed ? " (" + type + ")" : "") + " @ " + amt + ": " + fq + " unit(s) go here.", { row: 1 + r, on: ["finalq"] });
+      const add = mixed && type === "fixed" ? (fq > 0 ? amt : 0) : amt * fq;
+      total += add; rem -= fq; R.v("total", total); R.v("remaining", rem);
+      R.snap(mixed ? (type === "fixed" ? "b16" : "b17") : "b16", (mixed && type === "fixed" ? "A fixed tier charges <b>once</b>: +" + amt : "+" + fq + " × " + amt + " = " + add) + ". Total " + total + ", remaining " + rem + ".", { row: 1 + r, on: ["total", "remaining"] });
+    }
+  });
+  R.out.push(String(total)); R.snap("b20", "Return <b>" + total + "</b>.", { newOut: true });
+  return R.steps;
+}
+const shipEx = { country: "US", items: ["mouse,20", "laptop,5"] };
+P.push({
+  day: 5, id: "d5b", title: "Shipping Part 2 (your code)",
+  idea: "Tiers are buckets in a row. Walk a product's tiers from the lowest <code>minQuantity</code> up. Each tier takes <code>Math.min(remaining, max − min)</code> units at its own price.",
+  trap: "Capacity is <code>max − min</code> (half-open). Only take what's left. Sort the tiers with a TreeMap. Price each <b>item</b> separately.",
+  code: [
+    ["b1", "Map<String, TreeMap<Integer, String[]>> tiers = new HashMap<>();"],
+    ["b2", "for (int i = 0; i < rules.length; i++) {"],
+    ["b3", "    String[] currule = rules[i].split(\",\", -1);"],
+    ["b4", "    int minQuantity = Integer.parseInt(currule[2]);"],
+    ["b5", "    if (country.equals(destinationCountry)) {"],
+    ["b6", "        if (!tiers.containsKey(product)) tiers.put(product, new TreeMap<>());  tiers.get(product).put(minQuantity, currule);"],
+    ["b7", "    }"],
+    ["b8", "}"],
+    ["b9", "for (each item) {  int remaining = Integer.parseInt(curr[1]);"],
+    ["b10", "    for (String[] currule : tiers.get(product).values()) {"],
+    ["b11", "        if (remaining == 0) break;"],
+    ["b12", "        if (maxQuantity.equals(\"*\")) {"],
+    ["b13", "            total += amount * remaining;  remaining = 0;"],
+    ["b14", "        } else {"],
+    ["b15", "            int finalq = Math.min(remaining, maxxxQ - minQuantity);"],
+    ["b16", "            remaining -= finalq;  total += amount * finalq;"],
+    ["b17", "        }"],
+    ["b18", "    }"],
+    ["b19", "}"],
+    ["b20", "return total;"]
+  ],
+  examples: { "Official example (US)": Object.assign({ rules: ["US,mouse,0,*,550", "US,laptop,0,2,1000", "US,laptop,3,*,900", "CA,mouse,0,*,750", "CA,laptop,0,2,1100", "CA,laptop,3,*,1000"] }, shipEx),
+    "9 boxes (bug you fixed)": { country: "US", items: ["box,9"], rules: ["US,box,20,*,50", "US,box,0,10,100", "US,box,10,20,80"] } },
+  showInput: ex => ["country = " + q(ex.country)].concat(ex.items.map(x => "item: " + x), ex.rules.map(x => "rule: " + x)),
+  simulate: ex => shipSim(ex, false)
+});
+P.push({
+  day: 5, id: "d5c", title: "Shipping Part 3 (fixed tiers)",
+  idea: "This is Part 2's code. The only change is how a tier charges: <b>fixed</b> = its cost <b>once</b> (if any unit entered), <b>incremental</b> = units × cost.",
+  trap: "The new <code>type</code> column moves min, max and cost one place right. A fixed tier with 0 units charges nothing.",
+  code: [
+    ["b1", "Map<String, TreeMap<Integer, String[]>> tiers = new HashMap<>();"],
+    ["b2", "for (each rule) {"],
+    ["b3", "    String[] currule = rules[i].split(\",\", -1);"],
+    ["b4", "    int minQuantity = Integer.parseInt(currule[3]);     // column 2 is now the type"],
+    ["b5", "    if (country.equals(destinationCountry)) {"],
+    ["b6", "        if (!tiers.containsKey(product)) tiers.put(product, new TreeMap<>());  tiers.get(product).put(minQuantity, currule);"],
+    ["b7", "    }"],
+    ["b8", "}"],
+    ["b9", "for (each item) {  int remaining = Integer.parseInt(curr[1]);"],
+    ["b10", "    for (String[] currule : tiers.get(product).values()) {"],
+    ["b11", "        if (remaining == 0) break;"],
+    ["b12", "        String type = currule[2];"],
+    ["b13", "        if (maxQuantity.equals(\"*\")) finalq = remaining;"],
+    ["b15", "        else finalq = Math.min(remaining, maxxxQ - minQuantity);"],
+    ["b16", "        if (type.equals(\"fixed\")) { if (finalq > 0) total += amount; }   // ONCE"],
+    ["b17", "        else total += amount * finalq;                                  // per unit"],
+    ["b18", "        remaining -= finalq;"],
+    ["b19", "    }"],
+    ["b20", "}  return total;"]
+  ],
+  examples: { "Official example (US)": Object.assign({ rules: ["US,mouse,incremental,0,*,550", "US,laptop,fixed,0,2,1000", "US,laptop,incremental,3,*,900", "CA,mouse,incremental,0,*,750", "CA,laptop,fixed,0,2,1100", "CA,laptop,incremental,3,*,1000"] }, shipEx) },
+  showInput: ex => ["country = " + q(ex.country)].concat(ex.items.map(x => "item: " + x), ex.rules.map(x => "rule: " + x)),
+  simulate: ex => shipSim(ex, true)
+});
+
+/* ===== Day 6a: Invoice Reconciliation ===== */
+P.push({
+  day: 6, id: "d6a", title: "Invoice / Payment Reconciliation",
+  idea: "Three rules in order: <b>1) id in memo</b>, <b>2) exact amount</b>, <b>3) within forgiveness</b>. The first rule that finds any invoice wins, and the <b>earliest due date</b> breaks ties.",
+  trap: "Split on <code>\", \"</code> and glue the memo back together. Find the marker in lower case, but cut the id from the <b>original</b> memo. The forgiveness range includes its edges and leaves out exact matches.",
+  code: [
+    ["i1", "String[] pieces = payment.split(\", \");"],
+    ["i2", "paymentId = pieces[0];  amount = pieces[1];  memo = pieces[2..] joined with \", \";"],
+    ["i3", "openInvoices.add(new String[]{id, dueDate, amount});      // for each invoice"],
+    ["i4", "String referencedId = findReferencedId(memo);   // text after \"paying for:\" / \"paying off:\""],
+    ["i5", "if (referencedId != null) {"],
+    ["i6", "    candidates = invoices where invoice[0].equals(referencedId);"],
+    ["i7", "    if (!candidates.isEmpty()) return matched(paymentId, amount, earliestDue(candidates));"],
+    ["i8", "}"],
+    ["i9", "exact = invoices where Long.parseLong(invoice[2]) == amount;"],
+    ["i10", "if (!exact.isEmpty()) return matched(..., earliestDue(exact));"],
+    ["i11", "if (forgiveness > 0) {"],
+    ["i12", "    close = invoices where difference != 0 && difference <= forgiveness;"],
+    ["i13", "    if (!close.isEmpty()) return matched(..., earliestDue(close));"],
+    ["i14", "}"],
+    ["i15", "return \"Payment \" + paymentId + \" could not be matched to any invoice\";"],
+    ["c", "", 1],
+    ["e1", "String[] earliestDue(list) { keep the one whose due date (text) compares smallest }"]
+  ],
+  examples: {
+    "1: id beats amount": { payment: "pay_1, 100, paying for: INV-7", invoices: ["INV-7, 2026-03-01, 250", "INV-3, 2026-02-01, 100"], forgiveness: 0 },
+    "2: comma in memo, earliest due": { payment: "pay_2, 100, March rent, thanks", invoices: ["INV-9, 2026-04-01, 100", "INV-4, 2026-01-15, 100"], forgiveness: 0 },
+    "3: fuzzy edge": { payment: "pay_3, 98, bank transfer", invoices: ["INV-1, 2026-05-01, 100", "INV-2, 2026-06-01, 130"], forgiveness: 2 },
+    "4: no match": { payment: "pay_4, 500, no matching invoice here", invoices: ["INV-1, 2026-05-01, 100", "INV-2, 2026-06-01, 130"], forgiveness: 0 }
+  },
+  showInput: ex => ["payment: " + ex.payment].concat(ex.invoices.map(x => "invoice: " + x), ["forgiveness = " + ex.forgiveness]),
+  simulate(ex) {
+    const R = recorder();
+    const pc = ex.payment.split(", "); R.v("pieces", H + boxes(pc, ""));
+    R.snap("i1", "Split the payment on comma-space: " + pc.length + " pieces.", { row: 0, on: ["pieces"] });
+    const pid = pc[0], amt = +pc[1], memo = pc.slice(2).join(", ");
+    R.v("paymentId", pid); R.v("amount", amt); R.v("memo", q(memo));
+    R.snap("i2", "Pieces 2 and onwards are glued back together, so the memo is " + c(memo) + (pc.length > 3 ? ", comma included." : "."), { row: 0, on: ["paymentId", "amount", "memo"] });
+    const inv = ex.invoices.map(x => x.split(",").map(s => s.trim()));
+    R.v("openInvoices", inv.map(x => "[" + x.join(", ") + "]").join("\n"));
+    R.snap("i3", "Each invoice becomes a <code>String[] {id, dueDate, amount}</code>.", { on: ["openInvoices"] });
+    const earliest = l => l.reduce((b, x) => x[1] < b[1] ? x : b);
+    const done = (rule, l) => { const b = earliest(l); R.v("winner", b.join(", ")); R.snap(rule === 1 ? "i7" : rule === 2 ? "i10" : "i13", "Rule " + rule + " found " + l.length + " invoice(s). The earliest due date wins: " + c(b[0] + " due " + b[1]) + ".", { on: ["winner"] }); R.out.push("Payment " + pid + " paid " + amt + " for invoice " + b[0] + " due on " + b[1]); R.snap("e1", "Return the sentence.", { newOut: true }); return R.steps; };
+    const low = memo.toLowerCase(); let ref = null;
+    for (const mk of ["paying for:", "paying off:"]) { const p = low.indexOf(mk); if (p !== -1) { const id = memo.slice(p + mk.length).trim(); if (id) { ref = id; break; } } }
+    R.v("referencedId", ref === null ? "null" : q(ref));
+    R.snap("i4", ref ? "The memo has a marker. The id after it, cut from the <b>original</b> memo, is " + c(ref) + "." : "No <code>paying for:</code> / <code>paying off:</code> in the memo, so <code>null</code>. Skip rule 1.", { on: ["referencedId"] });
+    if (ref) { const l = inv.filter(x => x[0] === ref); R.v("candidates", l.map(x => x[0]).join(", ") || "[]"); R.snap("i6", "Rule 1 (id): invoices with id " + c(ref) + " → " + (l.length ? c(l.map(x => x[0]).join(", ")) + ". The amounts don't matter!" : "none."), { on: ["candidates"] }); if (l.length) return done(1, l); }
+    const ex2 = inv.filter(x => +x[2] === amt); R.v("exact", ex2.map(x => x[0]).join(", ") || "[]");
+    R.snap("i9", "Rule 2 (exact amount " + amt + "): " + (ex2.length ? c(ex2.map(x => x[0]).join(", ")) : "none") + ".", { on: ["exact"] });
+    if (ex2.length) return done(2, ex2);
+    if (ex.forgiveness > 0) {
+      const cl = inv.filter(x => { const d = Math.abs(+x[2] - amt); return d !== 0 && d <= ex.forgiveness; });
+      R.v("close", inv.map(x => x[0] + ": |" + x[2] + " − " + amt + "| = " + Math.abs(+x[2] - amt)).join("\n"));
+      R.snap("i12", "Rule 3 (forgiveness " + ex.forgiveness + "): keep differences from 1 to " + ex.forgiveness + ". " + (cl.length ? "Match: " + c(cl.map(x => x[0]).join(", ")) + " (the edge counts)." : "None."), { on: ["close"] });
+      if (cl.length) return done(3, cl);
+    } else R.snap("i11", "Forgiveness is 0, so rule 3 is skipped.");
+    R.out.push("Payment " + pid + " could not be matched to any invoice"); R.snap("i15", "No rule matched.", { newOut: true });
+    return R.steps;
+  }
+});
+
+/* ===== Day 6b: Monthly Balance ===== */
+P.push({
+  day: 6, id: "d6b", title: "Monthly Latest-Balance Reconciliation",
+  idea: "Shrink each table to <b>one row per account</b>: the latest row in that month. Then walk the primary table in sorted order and look up each account in the other table.",
+  trap: "\"Latest\" is by <b>date</b>, not by input order. Nest TreeMaps (bank, then account) to get the sorted output. Missing in the other table means NOT_MATCH.",
+  code: [
+    ["m1", "for (primary row) {"],
+    ["m2", "    if (!date.startsWith(month + \"-\")) continue;"],
+    ["m3", "    if (!primaryLatest.containsKey(bank)) primaryLatest.put(bank, new TreeMap<>());"],
+    ["m4", "    if (current == null || row[2].compareTo(current[2]) > 0) accounts.put(account, row);"],
+    ["m5", "}"],
+    ["m6", "for (comparison row) { same, key \"bank|account\" in a HashMap }"],
+    ["m7", "for (bank : primaryLatest.keySet())  for (account : ...keySet()) {"],
+    ["m8", "    theirs = comparisonLatest.get(bank + \"|\" + account);"],
+    ["m9", "    verdict = (theirs != null && balances equal) ? \"MATCH\" : \"NOT_MATCH\";"],
+    ["m10", "    output.add(bank + \",\" + account + \",\" + date + \",\" + balance + \",\" + verdict);"],
+    ["m11", "}"]
+  ],
+  examples: { "Official example 1": { p: ["HSBC,123,2021-12-31,150", "BA,566,2021-12-31,300"], cmp: ["HSBC,123,2021-12-30,150", "BA,566,2021-12-31,250"], month: "2021-12" },
+    "Latest by date": { p: ["A,1,2022-01-31,20", "A,1,2022-01-01,10", "A,1,2022-02-05,99"], cmp: ["A,1,2022-01-15,20"], month: "2022-01" } },
+  showInput: ex => ex.p.map(x => "primary:    " + x).concat(ex.cmp.map(x => "comparison: " + x), ["month = " + ex.month]),
+  simulate(ex) {
+    const R = recorder(), P2 = {}, C2 = {};
+    const show = () => Object.keys(P2).sort().map(b => b + " → {" + Object.keys(P2[b]).sort().map(a => a + " → " + P2[b][a].join(",")).join(", ") + "}").join("\n") || "{}";
+    ex.p.forEach((t, r) => {
+      const row = t.split(",");
+      if (!row[2].startsWith(ex.month + "-")) { R.snap("m2", c(row[2]) + " isn't in " + ex.month + ". Skip.", { row: r }); return; }
+      P2[row[0]] = P2[row[0]] || {}; const cur = P2[row[0]][row[1]];
+      if (!cur || row[2] > cur[2]) { P2[row[0]][row[1]] = row; R.v("primaryLatest", show()); R.snap("m4", cur ? row[2] + " is later than " + cur[2] + ", so replace it." : "First row for " + c(row[0] + "/" + row[1]) + ". Keep it.", { row: r, on: ["primaryLatest"] }); }
+      else R.snap("m4", row[2] + " is earlier than the kept " + cur[2] + ". Ignore it.", { row: r });
+    });
+    ex.cmp.forEach(t => { const row = t.split(","); if (!row[2].startsWith(ex.month + "-")) return; const k = row[0] + "|" + row[1]; if (!C2[k] || row[2] > C2[k][2]) C2[k] = row; });
+    R.v("comparisonLatest", Object.keys(C2).map(k => k + " → " + C2[k].join(",")).join("\n") || "{}");
+    R.snap("m6", "Same for the comparison table, keyed by <code>bank|account</code>.", { on: ["comparisonLatest"] });
+    Object.keys(P2).sort().forEach(b => Object.keys(P2[b]).sort().forEach(a => {
+      const mine = P2[b][a], th = C2[b + "|" + a];
+      R.v("theirs", th ? th.join(",") : "null");
+      R.snap("m8", "Sorted walk: " + c(b + "/" + a) + ". Look up the other table.", { on: ["theirs"] });
+      const v = th && +th[3] === +mine[3] ? "MATCH" : "NOT_MATCH";
+      R.out.push(b + "," + a + "," + mine[2] + "," + mine[3] + "," + v);
+      R.snap("m10", (th ? "Balances " + mine[3] + " vs " + th[3] : "Missing in the other table") + " → <b>" + v + "</b>.", { newOut: true });
+    }));
+    return R.steps;
+  }
+});
+
+/* ===== Day 7a: Financial Ledger ===== */
+P.push({
+  day: 7, id: "d7a", title: "Financial Account Ledger",
+  idea: "Money arrives <b>later</b>. Store each fund as <code>{settleDay, amount}</code>. <code>BALANCE d</code> = the start balance + every fund with <code>settleDay ≤ d</code>.",
+  trap: "A running total is wrong. Check the weekend <b>before</b> the cutoff. The cutoff is <code>hour ≥ cutoff</code>. ACH settles one business day after its effective day. STABLECOIN settles on the request day, weekends included.",
+  code: [
+    ["L1", "if INIT:  startingBalance.put(acct, amount);  funds.put(acct, new ArrayList<>());"],
+    ["L2", "if FUND:  day = parseDay(t); hour = parseHour(t);"],
+    ["L3", "    if (type == STABLECOIN) settleDay = day;"],
+    ["L4", "    else if (type == WIRE)  settleDay = effectiveSubmissionDay(day, hour, 17);"],
+    ["L5", "    else { effective = effectiveSubmissionDay(day, hour, 20);   // ACH"],
+    ["L6", "           check day/week limits (reject if over);"],
+    ["L7", "           settleDay = nextBusinessDay(effective); }"],
+    ["L8", "    funds.get(acct).add(new long[]{settleDay, amount});"],
+    ["L9", "if BALANCE: total = start; for (fund) if (fund[0] <= queryDay) total += fund[1];"],
+    ["c", "", 1],
+    ["E1", "int effectiveSubmissionDay(day, hour, cutoff) {"],
+    ["E2", "    if (isWeekend(day)) return nextBusinessDay(day);   // weekend FIRST"],
+    ["E3", "    if (hour >= cutoff) return nextBusinessDay(day);"],
+    ["E4", "    return day;"],
+    ["E5", "}"],
+    ["W1", "boolean isWeekend(day) { return day % 7 == 6 || day % 7 == 0; }   // day 1 = Monday"]
+  ],
+  examples: {
+    "Official example 1": { cmds: ["INIT acct_1 10000", "FUND 1 acct_1 WIRE 5000", "FUND 1 acct_1 ACH 3000", "BALANCE 1 acct_1", "BALANCE 2 acct_1"] },
+    "Friday 20:00 + Saturday": { cmds: ["INIT a 0", "FUND 5,20 a WIRE 100", "FUND 5,20 a ACH 10", "FUND 6 a STABLECOIN 7", "BALANCE 6 a", "BALANCE 8 a", "BALANCE 9 a"] }
+  },
+  showInput: ex => ex.cmds,
+  simulate(ex) {
+    const R = recorder(), start = {}, funds = {}, res = [];
+    const wk = d => d % 7 === 6 || d % 7 === 0; const nb = d => { d++; while (wk(d)) d++; return d; };
+    const dn = d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d % 7];
+    const showF = a => "[" + funds[a].map(f => "{day " + f[0] + ", " + f[1] + "}").join(", ") + "]";
+    ex.cmds.forEach((cmd, r) => {
+      const o = cmd.split(" ");
+      if (o[0] === "INIT") { start[o[1]] = +o[2]; funds[o[1]] = []; R.v("startingBalance", o[1] + " → " + o[2]); R.v("funds[" + o[1] + "]", "[]"); R.snap("L1", "Create " + c(o[1]) + " with " + o[2] + ", available at once.", { row: r, on: ["startingBalance"] }); return; }
+      const tp = o[1].split(","), day = +tp[0], hour = tp.length > 1 ? +tp[1] : 0;
+      if (o[0] === "FUND") {
+        const a = o[2], type = o[3], amt = +o[4]; R.v("day/hour", "day " + day + " (" + dn(day) + "), hour " + hour);
+        R.snap("L2", "FUND " + type + " " + amt + " on day " + day + " (" + dn(day) + ") at " + hour + ":00.", { row: r, on: ["day/hour"] });
+        let sd;
+        if (type === "STABLECOIN") { sd = day; R.snap("L3", "Stablecoin settles on the same day, even at weekends: day " + sd + ".", { row: r }); }
+        else {
+          const cut = type === "WIRE" ? 17 : 20; let eff;
+          if (wk(day)) { eff = nb(day); R.snap("E2", dn(day) + " is a weekend, so move to the next business day: " + eff + " (" + dn(eff) + ").", { row: r }); }
+          else if (hour >= cut) { eff = nb(day); R.snap("E3", hour + " ≥ cutoff " + cut + ", so move to the next business day: " + eff + " (" + dn(eff) + ").", { row: r }); }
+          else { eff = day; R.snap("E4", hour + " &lt; cutoff " + cut + ", so it counts the same day: " + eff + ".", { row: r }); }
+          if (type === "WIRE") { sd = eff; R.snap("L4", "WIRE settles on the effective day: <b>" + sd + "</b>.", { row: r }); }
+          else { R.snap("L6", "ACH: the day and week totals stay under 5M / 10M, so it's accepted.", { row: r }); sd = nb(eff); R.snap("L7", "ACH settles <b>one business day after</b> " + eff + ": day " + sd + " (" + dn(sd) + ").", { row: r }); }
+        }
+        funds[a].push([sd, amt]); R.v("funds[" + a + "]", showF(a));
+        R.snap("L8", "Remember the fund with its settle day. <b>Not</b> added to a running total.", { row: r, on: ["funds[" + a + "]"] });
+      } else {
+        const a = o[2]; let t = start[a]; const parts = [String(start[a])];
+        funds[a].forEach(f => { if (f[0] <= day) { t += f[1]; parts.push("+" + f[1]); } else parts.push("(" + f[1] + " arrives day " + f[0] + ")"); });
+        res.push(t); R.v("total", parts.join(" ") + " = " + t); R.out.push("BALANCE " + day + " → " + t);
+        R.snap("L9", "BALANCE on day " + day + ": add only the funds with settle day ≤ " + day + ". Result <b>" + t + "</b>.", { row: r, on: ["total"], newOut: true });
+      }
+    });
+    R.out.push("return " + q(res.join(","))); R.snap("L9", "Join the results with commas.", { newOut: true });
+    return R.steps;
+  }
+});
+
+/* ===== Day 7b/7c: Account Balance ===== */
+function balSim(ex, overdraft) {
+  const R = recorder(), bal = {}; const show = () => "{" + Object.keys(bal).sort().map(k => k + "=" + bal[k]).join(", ") + "}";
+  R.v("balances", "{}"); R.snap("a1", overdraft ? "account → balance after <b>accepted</b> transactions only." : "A TreeMap: account → running balance. Sorted by name automatically.", { on: ["balances"] });
+  const rej = [];
+  ex.tx.forEach((t, r) => {
+    const p = t.split(","); const a = p[0], amt = +p[1];
+    const cur = a in bal ? bal[a] : 0; R.v("current", cur);
+    R.snap("a3", t + ": " + (a in bal ? c(a) + " has " + cur + "." : c(a) + " isn't in the map yet, so start at 0."), { row: r, on: ["current"] });
+    if (!overdraft) { bal[a] = cur + amt; R.v("balances", show()); R.snap("a4", c(a) + " = " + cur + " + (" + amt + ") = " + bal[a] + ".", { row: r, on: ["balances"] }); return; }
+    const after = cur + amt; R.v("after", after);
+    if (after < 0) { rej.push(t); R.out.push(t); R.snap("a5", "Check first: " + after + " &lt; 0, so <b>reject</b>. The balance is NOT changed.", { row: r, on: ["after"], newOut: true }); }
+    else { bal[a] = after; R.v("balances", show()); R.snap("a6", after + " ≥ 0, so save it" + (after === 0 ? " (exactly 0 is allowed)" : "") + ".", { row: r, on: ["balances"] }); }
+  });
+  if (!overdraft) Object.keys(bal).sort().forEach(a => { if (bal[a] !== 0) { R.out.push(a + ":" + bal[a]); R.snap("a7", "Sorted walk: " + c(a) + " = " + bal[a] + ". Not 0, so print it.", { newOut: true }); } else R.snap("a7", c(a) + " is exactly 0. Skip it.", {}); });
+  return R.steps;
+}
+P.push({
+  day: 7, id: "d7b", title: "Account Balance Part 1: Totals",
+  idea: "One total per account in a <b>TreeMap</b>, so it comes out sorted by name. At the end, print every account whose balance isn't 0.",
+  trap: "Keep negative balances and drop only exactly 0. Use <code>long</code>.",
+  code: [
+    ["a1", "TreeMap<String, Long> balances = new TreeMap<>();"],
+    ["a2", "for (String transaction : transactions) {"],
+    ["a3", "    long current = 0;  if (balances.containsKey(account)) current = balances.get(account);"],
+    ["a4", "    balances.put(account, current + amount);"],
+    ["a5", "}"],
+    ["a7", "for (account : balances.keySet()) if (balance != 0) output.add(account + \":\" + balance);"]
+  ],
+  examples: { "Official example 1": { tx: ["account_A,100", "account_B,50", "account_A,-30", "account_C,200", "account_B,-50", "account_D,-25"] } },
+  showInput: ex => ex.tx, simulate: ex => balSim(ex, false)
+});
+P.push({
+  day: 7, id: "d7c", title: "Account Balance Part 2: Overdrafts",
+  idea: "<b>Check, then change.</b> Work out <code>after = current + amount</code>. If it's below 0, reject it and leave the balance alone.",
+  trap: "Don't update first and undo later. Exactly 0 is allowed. Return the original transaction text.",
+  code: [
+    ["a1", "HashMap<String, Long> balances = new HashMap<>();"],
+    ["a2", "for (String transaction : transactions) {"],
+    ["a3", "    long current = 0;  if (balances.containsKey(account)) current = balances.get(account);"],
+    ["a4", "    long after = current + amount;"],
+    ["a5", "    if (after < 0) rejected.add(transaction);      // balance NOT touched"],
+    ["a6", "    else balances.put(account, after);"],
+    ["a7", "}"]
+  ],
+  examples: { "Official example 1": { tx: ["account_A,100", "account_A,-150", "account_B,50", "account_A,-80", "account_B,-100"] }, "Exactly 0": { tx: ["account_A,40", "account_A,-40", "account_A,-1"] } },
+  showInput: ex => ex.tx, simulate: ex => balSim(ex, true)
+});
+
+/* ===== Day 8: rule engines ===== */
+function ruleTokens(s) { // same tokenizer idea as the book: brackets, quoted strings, operators, words
+  const t = []; let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (/\s/.test(ch)) { i++; }
+    else if (ch === "(" || ch === ")") { t.push(ch); i++; }
+    else if (ch === '"') { let j = i + 1, b = ""; while (s[j] !== '"') { b += s[j]; j++; } t.push('"' + b); i = j + 1; }
+    else if ("=!<>".includes(ch)) { let j = i; while (j < s.length && "=!<>".includes(s[j])) j++; t.push(s.slice(i, j)); i = j; }
+    else { let j = i; while (j < s.length && !/\s/.test(s[j]) && !'()"=!<>'.includes(s[j])) j++; t.push(s.slice(i, j)); i = j; }
+  }
+  return t;
+}
+function cmp(a, op, b) {
+  const num = /^[-+]?\d/.test(a);
+  if (num) { const x = +a, y = +b; return op === "<" ? x < y : op === "<=" ? x <= y : op === ">" ? x > y : op === ">=" ? x >= y : op === "!=" ? x !== y : x === y; }
+  return op === "!=" ? a !== b : a === b;
+}
+function flatAndFirst(l) { let any = false, grp = true; for (const t of l) { if (t === "OR") { any = any || grp; grp = true; } else if (t !== "AND") grp = grp && t === "true"; } return any || grp; }
+function flatLeft(l) { let r = l[0] === "true"; for (let k = 1; k < l.length; k += 2) { const n = l[k + 1] === "true"; r = l[k] === "AND" ? r && n : r || n; } return r; }
+function collapse(R, list, solver, line, rowIdx) {
+  while (list.includes(")")) {
+    const close = list.indexOf(")"); let open = close; while (list[open] !== "(") open--;
+    const inner = list.slice(open + 1, close), v = solver(inner);
+    list.splice(open, close - open + 1, String(v)); R.v("list", list.join(" "));
+    R.snap(line, "Find the first <code>)</code>, walk left to its <code>(</code>, and solve the inside " + c(inner.join(" ")) + " → <b>" + v + "</b>. Replace the whole bracket with that one value.", { row: rowIdx, on: ["list"] });
+  }
+}
+P.push({
+  day: 8, id: "d8a", title: "Ordered Action Rules",
+  idea: "For each rule, in order: <b>(1)</b> cut it into tokens, <b>(2)</b> turn each <code>field op value</code> into true/false, <b>(3)</b> solve brackets from the inside out, <b>(4)</b> combine AND before OR. The first true rule gives the action. If none is true, the answer is ACCEPT.",
+  trap: "Tokenize character by character, because <code>amount&gt;=50</code> has no spaces and <code>\"Sand and Stone\"</code> is one value. Here AND binds tighter than OR.",
+  code: [
+    ["o1", "for (attribute) map.put(name, value);              // country -> \"CA\""],
+    ["o2", "for (rule : rules) {"],
+    ["o3", "    List<String> tokens = tokenize(rule);   String action = tokens.get(0);"],
+    ["o4", "    for (tokens after \"if\") {"],
+    ["o5", "        if ( ( ) AND OR ) list.add(t);"],
+    ["o6", "        else { list.add(compare(valueOf(t), op, valueOf(right)));  j += 3; }"],
+    ["o7", "    }"],
+    ["o8", "    while (list.contains(\")\")) { solve innermost (...) and replace it with true/false }"],
+    ["o9", "    if (solveFlat(list)) return action;       // AND groups, then OR between them"],
+    ["o10", "}"],
+    ["o11", "return \"ACCEPT\";"]
+  ],
+  examples: { "Running example": { rules: ['BLOCK if (country="US" OR country="CA") AND flagged=true', "ACCEPT if trusted=true"], attrs: ['country="CA"', "flagged=false", "trusted=true"] } },
+  showInput: ex => ex.rules.map(r => "rule: " + r).concat(ex.attrs.map(a => "attr: " + a)),
+  simulate(ex) {
+    const R = recorder(), map = {};
+    ex.attrs.forEach(a => { const e = a.indexOf("="); map[a.slice(0, e).trim()] = ruleTokens(a.slice(e + 1))[0]; });
+    R.v("map", "{" + Object.keys(map).map(k => k + " → " + map[k].replace('"', "")).join(", ") + "}");
+    R.snap("o1", "Attributes go into a map: name → value.", { on: ["map"] });
+    for (let r = 0; r < ex.rules.length; r++) {
+      const tk = ruleTokens(ex.rules[r]); R.v("tokens", tk.map(x => x.replace('"', "")).join(" · ")); R.del("list");
+      R.snap("o3", "Rule " + (r + 1) + ": cut it into tokens. The action is " + c(tk[0]) + ".", { row: r, on: ["tokens"] });
+      const list = []; let j = 2;
+      while (j < tk.length) {
+        const t = tk[j];
+        if (["(", ")", "AND", "OR"].includes(t)) { list.push(t); j++; continue; }
+        const L = map[t] !== undefined ? map[t] : t, op = tk[j + 1], Rr = map[tk[j + 2]] !== undefined ? map[tk[j + 2]] : tk[j + 2];
+        const v = cmp(L.replace('"', ""), op, Rr.replace('"', "")); list.push(String(v)); R.v("list", list.join(" "));
+        R.snap("o6", c(t + " " + op + " " + tk[j + 2].replace('"', "")) + " → " + t + " is " + c(L.replace('"', "")) + " → <b>" + v + "</b>.", { row: r, on: ["list"] }); j += 3;
+      }
+      collapse(R, list, flatAndFirst, "o8", r);
+      const res = flatAndFirst(list);
+      R.snap("o9", "Flat list " + c(list.join(" ")) + ": AND groups first, then OR → <b>" + res + "</b>.", { row: r });
+      if (res) { R.out.push(tk[0]); R.snap("o9", "This rule is true, so return " + c(tk[0]) + ".", { row: r, newOut: true }); return R.steps; }
+      R.snap("o10", "False, so try the next rule.", { row: r });
+    }
+    R.out.push("ACCEPT"); R.snap("o11", "No rule was true: default ACCEPT.", { newOut: true });
+    return R.steps;
+  }
+});
+P.push({
+  day: 8, id: "d8b", title: "Transaction Rule Evaluator",
+  idea: "Same pipeline as Ordered Rules, but <b>AND and OR have equal priority</b>, so you just go <b>left to right</b>. A transaction is DENY if <b>any</b> rule is true.",
+  trap: "Don't reuse AND-before-OR here. Amounts can have 100 digits, so compare them with <code>BigInteger</code>.",
+  code: [
+    ["e1", "for (each transaction) {"],
+    ["e2", "    for (rule) if (ruleIsTrue(tokens, txn)) { deny = true; break; }"],
+    ["e3", "    output = id + (deny ? \"|DENY\" : \"|ACCEPT\");"],
+    ["e4", "}"],
+    ["c", "", 1],
+    ["r1", "boolean ruleIsTrue(tokens, txn) {"],
+    ["r2", "    each \"field op value\" -> true/false;  ( ) AND OR kept"],
+    ["r3", "    while (list.contains(\")\")) solve innermost bracket left to right;"],
+    ["r4", "    return solveLeftToRight(list);   // result = first; then AND/OR next, one by one"],
+    ["r5", "}"]
+  ],
+  examples: { "Official example 4": { tx: [["p", "20", "US", "true"], ["q", "200", "CA", "false"]], rules: ["country == US OR amount > 100 AND cardPresent == false"] } },
+  showInput: ex => ex.tx.map(t => "txn: " + t.join(",")).concat(ex.rules.map(r => "rule: " + r)),
+  simulate(ex) {
+    const R = recorder();
+    ex.tx.forEach((t, r) => {
+      const f = { amount: t[1], country: t[2], cardPresent: t[3] }; R.v("txn", "amount=" + t[1] + ", country=" + t[2] + ", cardPresent=" + t[3]); R.del("list");
+      R.snap("e1", "Transaction " + c(t[0]) + ".", { row: r, on: ["txn"] });
+      let deny = false;
+      for (const rule of ex.rules) {
+        const tk = rule.split(/\s+/), list = []; let j = 0;
+        while (j < tk.length) { if (["(", ")", "AND", "OR"].includes(tk[j])) { list.push(tk[j]); j++; continue; } const v = cmp(f[tk[j]], tk[j + 1], tk[j + 2]); list.push(String(v)); j += 3; }
+        R.v("list", list.join(" ")); R.snap("r2", "Each comparison becomes true/false: " + c(list.join(" ")) + ".", { row: r, on: ["list"] });
+        collapse(R, list, flatLeft, "r3", r);
+        let res = list[0] === "true", trace = String(res);
+        for (let k = 1; k < list.length; k += 2) { const n = list[k + 1] === "true"; const prev = res; res = list[k] === "AND" ? res && n : res || n; trace += " → (" + prev + " " + list[k] + " " + n + ") = " + res; }
+        R.v("leftToRight", trace); R.snap("r4", "Go left to right, one operator at a time: " + esc(trace) + ".", { row: r, on: ["leftToRight"] });
+        if (res) { deny = true; break; }
+      }
+      R.out.push(t[0] + (deny ? "|DENY" : "|ACCEPT")); R.snap("e3", deny ? "A rule is true: DENY." : "No rule is true: ACCEPT.", { row: r, newOut: true });
+    });
+    return R.steps;
+  }
+});
+P.push({
+  day: 8, id: "d8c", title: "Parse Boolean Rule Expressions",
+  idea: "Same scan, but each comparison becomes <b>text</b> like <code>(== status \"blocked\")</code>. A <b>stack of lists</b> handles brackets: <code>(</code> opens a new list, and <code>)</code> builds that list into one piece. Building order: NOT, then AND, then OR.",
+  trap: "AND and OR group to the <b>left</b>: <code>a AND b AND c</code> → <code>(AND (AND a b) c)</code>. Normalize numbers: <code>+003</code> → <code>3</code>. Return INVALID at the first bad token.",
+  code: [
+    ["b1", "stack.push(new ArrayList<>());"],
+    ["b2", "for (token) {"],
+    ["b3", "    if \"(\"  -> stack.push(new ArrayList<>());"],
+    ["b4", "    if \")\"  -> String inside = build(stack.pop());  stack.peek().add(inside);"],
+    ["b5", "    if NOT/AND/OR -> stack.peek().add(tok);"],
+    ["b6", "    if identifier -> stack.peek().add(\"(\" + op + \" \" + name + \" \" + literal + \")\");  i += 3;"],
+    ["b7", "    else return INVALID;"],
+    ["b8", "}"],
+    ["b9", "return build(stack.pop());"],
+    ["c", "", 1],
+    ["u1", "build(list): apply NOT (right to left), then AND (left), then OR (left)"]
+  ],
+  examples: { "Official example 2": { rule: 'NOT (status == "blocked" OR retries > +003)' }, "AND before OR": { rule: "a == 1 OR b == 2 AND c == 3" } },
+  showInput: ex => [ex.rule],
+  simulate(ex) {
+    const R = recorder(), tk = ruleTokens(ex.rule).map(x => x.startsWith('"') ? x + '"' : x);
+    const norm = x => /^[-+]?\d+$/.test(x) ? String(BigInt(x)) : x;
+    const build = l => {
+      let a = l.slice();
+      for (let k = a.length - 1; k >= 0; k--) if (a[k] === "NOT") a.splice(k, 2, "(NOT " + a[k + 1] + ")");
+      for (const op of ["AND", "OR"]) { const b = []; for (const x of a) { if (b.length >= 2 && b[b.length - 1] === op) { b.pop(); const left = b.pop(); b.push("(" + op + " " + left + " " + x + ")"); } else b.push(x); } a = b; }
+      return a[0];
+    };
+    const st = [[]]; const show = () => st.map((l, k) => "level " + k + ": [" + l.join(", ") + "]").reverse().join("\n");
+    R.v("stack", show()); R.snap("b1", "Start with one empty list on the stack.", { row: 0, on: ["stack"] });
+    let i = 0;
+    while (i < tk.length) {
+      const t = tk[i];
+      if (t === "(") { st.push([]); R.v("stack", show()); R.snap("b3", c("(") + ": push a new empty list.", { row: 0, on: ["stack"] }); i++; }
+      else if (t === ")") { const inside = build(st.pop()); st[st.length - 1].push(inside); R.v("stack", show()); R.snap("b4", c(")") + ": pop the list, build it into " + c(inside) + ", and add it to the list below.", { row: 0, on: ["stack"] }); i++; }
+      else if (["NOT", "AND", "OR"].includes(t)) { st[st.length - 1].push(t); R.v("stack", show()); R.snap("b5", "Operator " + c(t) + ": just add it.", { row: 0, on: ["stack"] }); i++; }
+      else { const piece = "(" + tk[i + 1] + " " + t + " " + norm(tk[i + 2]) + ")"; st[st.length - 1].push(piece); R.v("stack", show()); R.snap("b6", "Comparison " + c(t + " " + tk[i + 1] + " " + tk[i + 2]) + " → " + c(piece) + (tk[i + 2] !== norm(tk[i + 2]) ? " (number normalized)" : "") + ".", { row: 0, on: ["stack"] }); i += 3; }
+    }
+    const res = build(st.pop()); R.out.push(res); R.snap("b9", "Build the last list: NOT first, then AND, then OR → " + c(res) + ".", { newOut: true });
+    return R.steps;
+  }
+});
+
+/* ===== Day 9a: Request Routing ===== */
+P.push({
+  day: 9, id: "d9a", title: "Request Routing System",
+  idea: "A command processor. Keep <code>centers: name → String[] {lat, lon, capacity, healthy, load}</code>. Each command <b>checks everything first</b>, then changes state. ROUTE sorts the healthy datacenters by distance (then name), and the first one with space takes the request.",
+  trap: "Exact field counts. Check plain numbers by hand (no <code>1e2</code> or <code>+5</code>). <code>None</code> means no healthy datacenter; <code>None candidates</code> means they're all full.",
+  code: [
+    ["q1", "for (line : input.split(\"\\n\")) { f = line.trim().split(\"\\\\s+\");  dispatch on f[0]; }"],
+    ["q2", "REGISTER: if (f.length != 5 || name taken || bad lat/lon/cap) return ERROR;"],
+    ["q3", "          centers.put(name, new String[]{lat, lon, cap, \"true\", \"0\"});  return OK;"],
+    ["q4", "SET_HEALTHY: centers.get(name)[3] = \"true\"/\"false\";  return OK;"],
+    ["q5", "ROUTE: for (name : centers) if healthy: d = haversine(...); insert into sorted by (d, name);"],
+    ["q6", "       if (sorted.isEmpty()) return \"None\";"],
+    ["q7", "       candidates = all sorted names joined by \",\";"],
+    ["q8", "       for (name : sorted) if (load < capacity) { load++; return name + \" \" + round(d) + \" \" + candidates; }"],
+    ["q9", "       return \"None \" + candidates;"]
+  ],
+  examples: { "Official example 3": { cmds: ["REGISTER node-A 0 0 1", "REGISTER node-B 0 0 1", "REGISTER node-C 10 10 100", "SET_HEALTHY node-C false", "ROUTE 0 0", "ROUTE 0 0", "ROUTE 0 0", "register node-D 1 1 1", "REGISTER node-E 91 0 5"] } },
+  showInput: ex => ex.cmds,
+  simulate(ex) {
+    const R = recorder(), cen = {}; const show = () => Object.keys(cen).map(k => k + " → [" + cen[k].join(", ") + "]").join("\n");
+    ex.cmds.forEach((line, r) => {
+      const f = line.trim().split(/\s+/);
+      if (f[0] === "REGISTER") {
+        const bad = f.length !== 5 || cen[f[1]] || Math.abs(+f[2]) > 90 || Math.abs(+f[3]) > 180 || !(+f[4] >= 1);
+        if (bad) { R.out.push("ERROR"); R.snap("q2", "Check first: latitude " + f[2] + " is out of range, so ERROR. Nothing changes.", { row: r, newOut: true }); return; }
+        cen[f[1]] = [f[2], f[3], f[4], "true", "0"]; R.v("centers", show()); R.out.push("OK");
+        R.snap("q3", "Every check passes. Store " + c(f[1]) + " as a String[]: healthy, load 0.", { row: r, on: ["centers"], newOut: true });
+      } else if (f[0] === "SET_HEALTHY") {
+        cen[f[1]][3] = f[2].toLowerCase(); R.v("centers", show()); R.out.push("OK");
+        R.snap("q4", "Update cell [3] (healthy) of " + c(f[1]) + " in place.", { row: r, on: ["centers"], newOut: true });
+      } else if (f[0] === "ROUTE") {
+        const s = Object.keys(cen).filter(k => cen[k][3] === "true").map(k => [k, 0]).sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
+        R.v("sorted", s.map(x => x[0] + " (" + x[1] + " km)").join(", "));
+        R.snap("q5", "Healthy datacenters sorted by distance, ties broken by name. Unhealthy node-C is left out.", { row: r, on: ["sorted"] });
+        const cand = s.map(x => x[0]).join(","); const w = s.find(x => +cen[x[0]][4] < +cen[x[0]][2]);
+        if (w) { cen[w[0]][4] = String(+cen[w[0]][4] + 1); R.v("centers", show()); R.out.push(w[0] + " 0 " + cand); R.snap("q8", c(w[0]) + " has load &lt; capacity, so it takes the request (load +1).", { row: r, on: ["centers"], newOut: true }); }
+        else { R.out.push("None " + cand); R.snap("q9", "Healthy ones exist, but all are full: " + c("None " + cand) + ".", { row: r, newOut: true }); }
+      } else { R.out.push("ERROR"); R.snap("q1", c(f[0]) + " isn't an exact command name (case matters), so ERROR.", { row: r, newOut: true }); }
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 9b: Async Events ===== */
+P.push({
+  day: 9, id: "d9b", title: "Asynchronous Event Processing",
+  idea: "Each payment is a small <b>state machine</b>. Keep <code>payments: id → String[] {merchant, state, authorized, captured, lastEventAt}</code> in a <b>LinkedHashMap</b> (creation order). For each event, check whether the state allows it. If it does, update; if not, ignore it.",
+  trap: "An ignored event changes <b>nothing</b>, not even the time. Skip duplicate event ids. A blocked merchant only blocks <code>authorize</code>.",
+  code: [
+    ["s1", "if (seenEventIds.contains(eventId)) continue;   seenEventIds.add(eventId);"],
+    ["s2", "if (merchant_update) { if (risk >= 80) blockedMerchants.add(merchant); continue; }"],
+    ["s3", "String[] p = payments.get(paymentId);"],
+    ["s4", "create:    if (p == null) payments.put(id, {merchant, \"created\", 0, 0, time});"],
+    ["s5", "authorize: if (state is created/authorized && merchant not blocked) { p[2] += amt; p[1] = \"authorized\"; p[4] = time; }"],
+    ["s6", "capture:   if (state is authorized/partially_captured) { p[3] += amt; p[1] = captured == authorized ? \"successful\" : \"partially_captured\"; p[4] = time; }"],
+    ["s7", "refund:    if (state is successful) { p[1] = \"refunded\"; p[4] = time; }"],
+    ["s8", "output: for (id : payments) id + \",\" + p[0..4]"]
+  ],
+  examples: { "Official example 5": { ev: ["evt_1,0,payment,payment_1,create,merchant_1,-", "evt_2,1,payment,payment_1,authorize,-,10", "evt_3,2,merchant_update,-,-,merchant_1,85", "evt_4,3,payment,payment_2,create,merchant_1,-", "evt_5,4,payment,payment_2,authorize,-,20", "evt_6,5,payment,payment_1,capture,-,10", "evt_7,6,merchant_update,-,-,merchant_1,10", "evt_6,7,payment,payment_1,capture,-,10"] } },
+  showInput: ex => ex.ev,
+  simulate(ex) {
+    const R = recorder(), pay = {}, seen = new Set(), blocked = new Set(); const show = () => Object.keys(pay).map(k => k + " → [" + pay[k].join(", ") + "]").join("\n") || "{}";
+    ex.ev.forEach((e, r) => {
+      const f = e.split(","); const [id, time, type, pid, kind, mer, amt] = f;
+      if (seen.has(id)) { R.snap("s1", c(id) + " was already seen, so skip this duplicate.", { row: r }); return; }
+      seen.add(id);
+      if (type === "merchant_update") { if (+amt >= 80) blocked.add(mer); R.v("blocked", set(blocked)); R.snap("s2", "Risk " + amt + (+amt >= 80 ? " ≥ 80: " + c(mer) + " is <b>blocked</b> for the rest of the input." : " &lt; 80, but once blocked, it stays blocked."), { row: r, on: ["blocked"] }); return; }
+      const p = pay[pid];
+      if (kind === "create") { pay[pid] = [mer, "created", "0", "0", time]; R.v("payments", show()); R.snap("s4", "Create " + c(pid) + ".", { row: r, on: ["payments"] }); }
+      else if (kind === "authorize") {
+        if (p && ["created", "authorized"].includes(p[1]) && !blocked.has(p[0])) { p[2] = String(+p[2] + +amt); p[1] = "authorized"; p[4] = time; R.v("payments", show()); R.snap("s5", "Allowed: authorized += " + amt + ".", { row: r, on: ["payments"] }); }
+        else R.snap("s5", c(p[0]) + " is blocked, so this authorize is <b>ignored</b>. Nothing changes, not even the time.", { row: r });
+      } else if (kind === "capture") {
+        if (p && ["authorized", "partially_captured"].includes(p[1])) { p[3] = String(+p[3] + +amt); p[1] = p[3] === p[2] ? "successful" : "partially_captured"; p[4] = time; R.v("payments", show()); R.snap("s6", "Captured " + p[3] + " of " + p[2] + " → " + c(p[1]) + ".", { row: r, on: ["payments"] }); }
+        else R.snap("s6", "The state doesn't allow capture: ignored.", { row: r });
+      }
+    });
+    Object.keys(pay).forEach(k => R.out.push(k + "," + pay[k].join(",")));
+    R.snap("s8", "Print the payments in creation order (that's why it's a LinkedHashMap).", { newOut: true });
+    return R.steps;
+  }
+});
+
+/* ===== Day 9c: Partial capture ===== */
+P.push({
+  day: 9, id: "d9c", title: "Payment Approval and Partial Capture",
+  idea: "Two maps keyed by id: <code>states</code> and <code>amounts → long[] {created, approved, captured}</code>. Each command <b>checks all its rules first</b>, then changes things. Otherwise it returns ERROR and nothing changes.",
+  trap: "Check <code>captured + amount &lt;= approved</code> <b>before</b> adding. Cancelled payments stay in the map, so their ids can't be reused.",
+  code: [
+    ["x1", "String state = states.get(id);  long[] money = amounts.get(id);"],
+    ["x2", "CREATE:  if (state == null && payer/payee non-empty && amount > 0) { CREATED; money = {amount, 0, 0}; }"],
+    ["x3", "APPROVE: if (state == CREATED && 0 < amount <= money[0]) { money[1] = amount; APPROVED; }"],
+    ["x4", "CAPTURE: if ((APPROVED or PARTIALLY_CAPTURED) && money[2] + amount <= money[1]) {"],
+    ["x5", "             money[2] += amount;  state = money[2] == money[1] ? SUCCEEDED : PARTIALLY_CAPTURED; }"],
+    ["x6", "CANCEL:  if (state == CREATED) CANCELLED;"],
+    ["x7", "output.add(valid ? states.get(id) : \"ERROR\");"]
+  ],
+  examples: { "Official example 1": { cmds: [["CREATE", "p1", "alice", "bob", "100"], ["APPROVE", "p1", "", "", "80"], ["CAPTURE", "p1", "", "", "30"], ["CAPTURE", "p1", "", "", "60"], ["CAPTURE", "p1", "", "", "50"], ["CANCEL", "p1", "", "", ""]] } },
+  showInput: ex => ex.cmds.map(x => x.filter(Boolean).join(" ")),
+  simulate(ex) {
+    const R = recorder(), st = {}, am = {};
+    ex.cmds.forEach((cm, r) => {
+      const [type, id] = cm, a = +cm[4]; let ok = false, why = "";
+      const s = st[id], m = am[id];
+      if (type === "CREATE" && !s && a > 0) { st[id] = "CREATED"; am[id] = [a, 0, 0]; ok = true; why = "New id and amount &gt; 0."; }
+      else if (type === "APPROVE" && s === "CREATED" && a > 0 && a <= m[0]) { m[1] = a; st[id] = "APPROVED"; ok = true; why = a + " ≤ " + m[0] + "."; }
+      else if (type === "CAPTURE") { if ((s === "APPROVED" || s === "PARTIALLY_CAPTURED") && m[2] + a <= m[1]) { m[2] += a; st[id] = m[2] === m[1] ? "SUCCEEDED" : "PARTIALLY_CAPTURED"; ok = true; why = "Check " + (m[2] - a) + " + " + a + " ≤ " + m[1] + " ✓, then add."; } else why = "Check " + (m[2]) + " + " + a + " = " + (m[2] + a) + " &gt; approved " + m[1] + ", so ERROR. Nothing changes."; }
+      else if (type === "CANCEL") { if (s === "CREATED") { st[id] = "CANCELLED"; ok = true; } else why = "Only a CREATED payment can be cancelled. It's " + s + ", so ERROR."; }
+      R.v("states", JSON.stringify(st)); if (am[id]) R.v("amounts[" + id + "]", "{created " + am[id][0] + ", approved " + am[id][1] + ", captured " + am[id][2] + "}");
+      const out = ok ? st[id] : "ERROR"; R.out.push(out);
+      R.snap({ CREATE: "x2", APPROVE: "x3", CAPTURE: ok ? "x5" : "x4", CANCEL: "x6" }[type], c(cm.filter(Boolean).join(" ")) + ": " + why + " → <b>" + out + "</b>.", { row: r, on: ["states", "amounts[" + id + "]"], newOut: true });
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 10a: Task Tree (recursion) ===== */
+P.push({
+  day: 10, id: "d10a", title: "Render a Task Tree (recursion)",
+  idea: "Read every row into three things: <code>names</code> (id → name), <code>children</code> (parent → list, in <b>input order</b>) and <code>roots</code>. Print a root, then call <code>printChildren(id, depth)</code>, which prints each child and <b>recurses into it</b> before moving to the next sibling.",
+  trap: "In a subtask row the parent comes first, then the child. The last child gets <code>\\-</code>, the others <code>|-</code>. The indent is 2 spaces per level.",
+  code: [
+    ["k1", "for (row) { f = row.split(\",\");"],
+    ["k2", "    if (task)    { names.put(f[2], f[3]); roots.add(f[2]); }"],
+    ["k3", "    else         { names.put(f[3], f[4]); children[f[2]].add(f[3]); }   // list in input order"],
+    ["k4", "}"],
+    ["k5", "for (root : roots) { output.add(root + \" \" + names.get(root));  printChildren(root, 0); }"],
+    ["c", "", 1],
+    ["k6", "void printChildren(String parent, int indent) {"],
+    ["k7", "    List<String> kids = children.get(parent);  if (kids == null) return;"],
+    ["k8", "    for (k...) { symbol = (k == kids.size() - 1) ? \"\\\\- \" : \"|- \";"],
+    ["k9", "        output.add(\"  \".repeat(indent) + symbol + id + \" \" + names.get(id));"],
+    ["k10", "        printChildren(id, indent + 1);       // finish this child's subtree first"],
+    ["k11", "    }"],
+    ["k12", "}"]
+  ],
+  examples: { "Official example 2": { rows: ["01/01/2025,task,T1,plan launch", "01/01/2025,subtask,T1,T2,write brief", "01/01/2025,subtask,T1,T3,build demo", "01/01/2025,subtask,T3,T4,record video", "01/01/2025,task,T5,review metrics"] } },
+  showInput: ex => ex.rows,
+  simulate(ex) {
+    const R = recorder(), names = {}, kids = {}, roots = [];
+    ex.rows.forEach((row, r) => {
+      const f = row.split(",");
+      if (f[1] === "task") { names[f[2]] = f[3]; roots.push(f[2]); R.v("roots", arr(roots)); R.snap("k2", c(f[2]) + " is a task, so it's a <b>root</b>.", { row: r, on: ["roots"] }); }
+      else { names[f[3]] = f[4]; (kids[f[2]] = kids[f[2]] || []).push(f[3]); R.v("children", Object.keys(kids).map(k => k + " → " + arr(kids[k])).join("\n")); R.snap("k3", c(f[3]) + " is a child of " + c(f[2]) + ". Add it to the <b>end</b> of " + f[2] + "'s list.", { row: r, on: ["children"] }); }
+    });
+    const stack = [];
+    const pc = (p, d) => {
+      stack.push(p + "@" + d); R.v("call stack", stack.map(s => "printChildren(" + s.replace("@", ", ") + ")").join("\n"));
+      const ks = kids[p];
+      if (!ks) { R.snap("k7", c(p) + " has no children, so return. That's where the recursion stops.", { on: ["call stack"] }); stack.pop(); R.v("call stack", stack.map(s => "printChildren(" + s.replace("@", ", ") + ")").join("\n") || "(empty)"); return; }
+      ks.forEach((id, k) => {
+        const sym = k === ks.length - 1 ? "\\- " : "|- "; const line = "  ".repeat(d) + sym + id + " " + names[id]; R.out.push(line);
+        R.snap("k9", c(id) + (k === ks.length - 1 ? " is the <b>last</b> child, so <code>\\-</code>" : " has a later sibling, so <code>|-</code>") + ", with indent " + d + ".", { newOut: true, on: ["call stack"] });
+        R.snap("k10", "Go <b>into</b> " + c(id) + " before moving to its next sibling.", { on: ["call stack"] });
+        pc(id, d + 1);
+      });
+      stack.pop(); R.v("call stack", stack.map(s => "printChildren(" + s.replace("@", ", ") + ")").join("\n") || "(empty)");
+    };
+    roots.forEach(rt => { R.out.push(rt + " " + names[rt]); R.snap("k5", "Print root " + c(rt) + " with no symbol, then print everything under it.", { newOut: true }); pc(rt, 0); });
+    return R.steps;
+  }
+});
+
+/* ===== Day 10b: Task Hierarchy (TreeMaps) ===== */
+P.push({
+  day: 10, id: "d10b", title: "Build a Task and Subtask Hierarchy",
+  idea: "The lines come in any order, so <b>read them all first</b>. Tasks go in a <b>TreeMap keyed <code>date,id</code></b> (sorted by date, then id, for free). Each parent's subtasks go in their own TreeMap. Then print each name, and its children with <code>|-</code>, and <code>\\-</code> for the last one.",
+  trap: "This time the field order is <code>subtaskId, parentId</code>. <code>\"t10\" &lt; \"t2\"</code> as text. The <code>date,id</code> key only works because dates are fixed width. The team screen gave <b>no stub</b>: read stdin until EOF.",
+  code: [
+    ["h1", "TreeMap<String,String> tasks; HashMap<String,String> taskNames; HashMap<String, TreeMap<String,String>> subtasks;"],
+    ["h2", "for (line) { f = line.split(\",\");  date = f[0]; id = f[2];"],
+    ["h3", "    if (task) { tasks.put(date + \",\" + id, id);  taskNames.put(id, f[3]); }"],
+    ["h4", "    else { parentId = f[3];  if (!subtasks.containsKey(parentId)) subtasks.put(parentId, new TreeMap<>());"],
+    ["h5", "           subtasks.get(parentId).put(date + \",\" + id, f[4]); }"],
+    ["h6", "}"],
+    ["h7", "for (key : tasks.keySet()) {               // sorted: date, then id"],
+    ["h8", "    output.add(taskNames.get(taskId));"],
+    ["h9", "    for (kidKey : kids.keySet()) output.add((last ? \"\\\\- \" : \"|- \") + kids.get(kidKey));"],
+    ["h10", "}"]
+  ],
+  examples: { "Official example 1": { lines: ["2026-01-03,subtask,s2,t1,review", "2026-01-02,task,t2,ship", "2026-01-01,task,t1,build", "2026-01-02,subtask,s1,t1,code"] } },
+  showInput: ex => ex.lines,
+  simulate(ex) {
+    const R = recorder(), T = {}, N = {}, S = {};
+    const showT = () => "{" + Object.keys(T).sort().map(k => k + " → " + T[k]).join(", ") + "}";
+    const showS = () => Object.keys(S).map(p => p + " → {" + Object.keys(S[p]).sort().map(k => k + " → " + S[p][k]).join(", ") + "}").join("\n");
+    ex.lines.forEach((l, r) => {
+      const f = l.split(",");
+      if (f[1] === "task") { T[f[0] + "," + f[2]] = f[2]; N[f[2]] = f[3]; R.v("tasks", showT()); R.v("taskNames", JSON.stringify(N)); R.snap("h3", "Task " + c(f[2]) + ": key " + c(f[0] + "," + f[2]) + ". The TreeMap puts it in sorted position immediately.", { row: r, on: ["tasks"] }); }
+      else { (S[f[3]] = S[f[3]] || {})[f[0] + "," + f[2]] = f[4]; R.v("subtasks", showS()); R.snap("h5", "Subtask " + c(f[2]) + " of parent " + c(f[3]) + (T[Object.keys(T).find(k => T[k] === f[3])] ? "" : ". The parent hasn't been read yet, and that's fine") + ".", { row: r, on: ["subtasks"] }); }
+    });
+    Object.keys(T).sort().forEach(k => {
+      const id = T[k]; R.out.push(N[id]); R.snap("h8", "Sorted walk: " + c(k) + " → print " + c(N[id]) + ".", { newOut: true });
+      const ks = S[id] ? Object.keys(S[id]).sort() : [];
+      ks.forEach((kk, j) => { R.out.push((j === ks.length - 1 ? "\\- " : "|- ") + S[id][kk]); R.snap("h9", "Child " + c(S[id][kk]) + (j === ks.length - 1 ? " is last, so <code>\\-</code>." : ", so <code>|-</code>."), { newOut: true }); });
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 11a: Subscription Billing ===== */
+P.push({
+  day: 11, id: "d11a", title: "Subscription & Usage Billing",
+  idea: "Keep every amount <b>×30</b>, so nothing is rounded until the end. Active subscriptions: <code>id → \"user|cost|startDay\"</code>. Apply changes <b>in day order</b> (TreeMap). An old version is charged <code>cost × (day − start)</code>. What's still active runs to day 30: <code>cost × (31 − start)</code>. Usage is charged tier by tier. Divide by 30 <b>once</b>.",
+  trap: "Floor once per user, not per subscription. Changes arrive out of order and can chain. Add up usage per <code>user|product</code> before applying the tiers.",
+  code: [
+    ["y1", "for (sub) active.put(subId, user + \"|\" + cost + \"|\" + 1);"],
+    ["y2", "byDay = TreeMap<day, changes>;"],
+    ["y3", "for (day : byDay) for (change) {"],
+    ["y4", "    old = active.remove(oldId).split(\"\\\\|\");  addCharge(user, oldCost * (day - oldStart));"],
+    ["y5", "    active.put(newId, user + \"|\" + newCost + \"|\" + day);"],
+    ["y6", "}"],
+    ["y7", "for (version : active.values()) addCharge(user, cost * (31 - start));"],
+    ["y8", "qty[user|product] += q;   cents = usageCharge(qty, tiers, unlimited);  addCharge(user, cents * 30);"],
+    ["y9", "out = total30 / 30;     // floor ONCE"]
+  ],
+  examples: { "Official example 2": { subs: ["u1,s1,1000", "u1,s2,2000"], changes: ["u1,s1,s1_plus,2000,15"], pricing: ["api,3,100", "api,-1,50"], usage: ["u1,api,2", "u1,api,5"] } },
+  showInput: ex => ex.subs.map(x => "sub: " + x).concat(ex.changes.map(x => "change: " + x), ex.pricing.map(x => "pricing: " + x), ex.usage.map(x => "usage: " + x)),
+  simulate(ex) {
+    const R = recorder(), act = {}; let tot = 0;
+    const showA = () => Object.keys(act).map(k => k + " → " + act[k]).join("\n");
+    ex.subs.forEach((s, r) => { const f = s.split(","); act[f[1]] = f[0] + "|" + f[2] + "|1"; R.v("active", showA()); R.snap("y1", c(f[1]) + " starts on day 1. Don't charge it yet, because a change might end it early.", { row: r, on: ["active"] }); });
+    R.v("total30", 0);
+    ex.changes.forEach((ch, r) => {
+      const f = ch.split(","), day = +f[4]; const o = act[f[1]].split("|"); delete act[f[1]];
+      const amt = +o[1] * (day - +o[2]); tot += amt; R.v("total30", tot); R.v("active", showA());
+      R.snap("y4", "Day " + day + ": " + c(f[1]) + " ran days " + o[2] + ".." + (day - 1) + ". Charge " + o[1] + " × (" + day + " − " + o[2] + ") = " + amt + " (in thirtieths).", { row: ex.subs.length + r, on: ["total30"] });
+      act[f[2]] = f[0] + "|" + f[3] + "|" + day; R.v("active", showA());
+      R.snap("y5", c(f[2]) + " starts on day " + day + ".", { row: ex.subs.length + r, on: ["active"] });
+    });
+    Object.keys(act).forEach(k => { const v = act[k].split("|"); const amt = +v[1] * (31 - +v[2]); tot += amt; R.v("total30", tot); R.snap("y7", c(k) + " is still active, so it runs to day 30: " + v[1] + " × (31 − " + v[2] + ") = " + amt + ".", { on: ["total30"] }); });
+    let q = 0; ex.usage.forEach(u => q += +u.split(",")[2]);
+    const cents = Math.min(q, 3) * 100 + Math.max(0, q - 3) * 50; tot += cents * 30; R.v("usage", "u1|api = " + q + " → 3×100 + " + (q - 3) + "×50 = " + cents + " cents"); R.v("total30", tot);
+    R.snap("y8", "Add up usage first: " + q + " units. Marginal tiers: the first 3 at 100, the rest at 50 = " + cents + ". Multiply by 30 to match.", { on: ["usage", "total30"] });
+    R.out.push("[u1, " + Math.floor(tot / 30) + "]"); R.snap("y9", tot + " / 30 = " + (tot / 30).toFixed(2) + " → floor <b>" + Math.floor(tot / 30) + "</b>. One rounding, at the very end.", { newOut: true });
+    return R.steps;
+  }
+});
+
+/* ===== Day 11b: Payout Part 1 ===== */
+P.push({
+  day: 11, id: "d11b", title: "Merchant Payout Scheduler, Part 1",
+  idea: "One formula: the payout day is the next multiple of the interval <b>strictly after</b> the day, <code>(day / interval + 1) * interval</code>. Group in a <b>TreeMap</b> by payout day so the days come out sorted.",
+  trap: "Strictly after: a day-7 transaction is paid on day 14. Format dollars with <code>%02d</code>, never through a double.",
+  code: [
+    ["z1", "for (txn) {"],
+    ["z2", "    long payoutDay = (day / payoutInterval + 1) * payoutInterval;"],
+    ["z3", "    if (!totals.containsKey(payoutDay)) { totals.put(payoutDay, 0L); ids.put(payoutDay, new ArrayList<>()); }"],
+    ["z4", "    totals.put(payoutDay, totals.get(payoutDay) + amount);  ids.get(payoutDay).add(id);"],
+    ["z5", "}"],
+    ["z6", "for (payoutDay : totals.keySet()) out.add(\"Day \" + d + \": \" + dollars(total) + \" [\" + ids + \"]\");"]
+  ],
+  examples: { "Official example 1": { tx: ["txn_1,10050,1", "txn_2,39999,2", "txn_3,50000,4", "txn_4,29995,7", "txn_5,24999,9", "txn_6,8050,15", "txn_7,15001,29"], iv: 7 } },
+  showInput: ex => ex.tx.concat(["interval = " + ex.iv]),
+  simulate(ex) {
+    const R = recorder(), T = {}, I = {}; const show = () => Object.keys(T).map(Number).sort((a, b) => a - b).map(d => d + " → " + T[d] + " " + arr(I[d])).join("\n");
+    ex.tx.forEach((t, r) => {
+      const f = t.split(","), d = +f[2], pd = (Math.floor(d / ex.iv) + 1) * ex.iv;
+      R.v("payoutDay", "(" + d + " / " + ex.iv + " + 1) × " + ex.iv + " = " + pd);
+      R.snap("z2", c(f[0]) + " on day " + d + " → payout day " + pd + (d % ex.iv === 0 ? ". Day " + d + " is itself a payout day, but we need <b>strictly after</b> it." : "."), { row: r, on: ["payoutDay"] });
+      T[pd] = (T[pd] || 0) + +f[1]; (I[pd] = I[pd] || []).push(f[0]); R.v("totals", show());
+      R.snap("z4", "Add " + f[1] + " cents to day " + pd + ".", { row: r, on: ["totals"] });
+    });
+    Object.keys(T).map(Number).sort((a, b) => a - b).forEach(d => { const cts = T[d]; R.out.push("Day " + d + ": $" + Math.floor(cts / 100) + "." + String(cts % 100).padStart(2, "0") + " [" + I[d].join(", ") + "]"); R.snap("z6", "TreeMap order. " + cts + " cents = dollars " + Math.floor(cts / 100) + " and cents " + String(cts % 100).padStart(2, "0") + ".", { newOut: true }); });
+    return R.steps;
+  }
+});
+
+/* ===== Day 11c: Calendar ===== */
+P.push({
+  day: 11, id: "d11c", title: "Monthly Calendar",
+  idea: "Find the weekday of day 1 (Sunday = 0) and the month length. <code>firstColumn = (weekday − startDay + 7) % 7</code>. <code>rows = (firstColumn + length + 6) / 7</code>. Day d goes in <code>cell = firstColumn + d − 1</code>, so <code>row = cell / 7</code> and <code>col = cell % 7</code>.",
+  trap: "<code>java.time</code> uses Monday = 1 and Sunday = 7, so use <code>% 7</code>. Add <code>+ 7</code> before <code>%</code> to keep it positive. <code>(n + 6) / 7</code> rounds up.",
+  code: [
+    ["g1", "int firstWeekday = LocalDate.of(year, month, 1).getDayOfWeek().getValue() % 7;"],
+    ["g2", "int length = first.lengthOfMonth();"],
+    ["g3", "int firstColumn = (firstWeekday - startDay + 7) % 7;"],
+    ["g4", "int rows = (firstColumn + length + 6) / 7;"],
+    ["g5", "for (day = 1..length) { cell = firstColumn + day - 1;  grid[cell / 7][cell % 7] = day; }"]
+  ],
+  examples: { "Feb 2024, Monday first": { y: 2024, m: 2, s: 1 } },
+  showInput: ex => ["year = " + ex.y + ", month = " + ex.m + ", startDay = " + ex.s + " (Monday)"],
+  simulate(ex) {
+    const R = recorder(); const wd = new Date(Date.UTC(ex.y, ex.m - 1, 1)).getUTCDay(), len = new Date(Date.UTC(ex.y, ex.m, 0)).getUTCDate();
+    R.v("firstWeekday", wd + " (Thursday)"); R.snap("g1", "1 Feb 2024 is a Thursday: 4.", { on: ["firstWeekday"] });
+    R.v("length", len); R.snap("g2", "A leap year, so February has 29 days.", { on: ["length"] });
+    const fc = (wd - ex.s + 7) % 7; R.v("firstColumn", "(" + wd + " − " + ex.s + " + 7) % 7 = " + fc); R.snap("g3", "Day 1 goes in column " + fc + ", so there are " + fc + " blanks before it.", { on: ["firstColumn"] });
+    const rows = Math.floor((fc + len + 6) / 7); R.v("rows", "(" + fc + " + " + len + " + 6) / 7 = " + rows); R.snap("g4", (fc + len) + " cells, rounded up to whole weeks: " + rows + " rows.", { on: ["rows"] });
+    const g = Array.from({ length: rows }, () => Array(7).fill(0)); for (let d = 1; d <= len; d++) { const cl = fc + d - 1; g[Math.floor(cl / 7)][cl % 7] = d; }
+    [1, 5, 29].forEach(d => { const cl = fc + d - 1; R.v("cell", "day " + d + " → cell " + cl + " → row " + Math.floor(cl / 7) + ", col " + (cl % 7)); R.snap("g5", "Day " + d + ": cell " + cl + " = row " + Math.floor(cl / 7) + ", column " + (cl % 7) + ".", { on: ["cell"] }); });
+    g.forEach(rw => R.out.push(rw.map(x => String(x).padStart(2)).join(" "))); R.snap("g5", "The whole grid. Empty cells are already 0.", { newOut: true });
+    return R.steps;
+  }
+});
+
+/* ===== Day 12a: Incident Monitor ===== */
+P.push({
+  day: 12, id: "d12a", title: "Incident Monitor (mock #1)",
+  idea: "Keep each merchant's log rows. After <b>every</b> log, re-check <b>every</b> error code of that merchant over <code>[T−29, T]</code>. It's bad if <code>failures ≥ 5</code> and <code>failures × 100 &gt; successes</code>. Compare with the active set: bad and not active → TRIGGER; not bad but active → RESOLVE.",
+  trap: "The window includes both ends. \"More than 1%\" is strict. A 200 log, or time passing, can RESOLVE a code that this log didn't mention.",
+  code: [
+    ["n1", "history[merchant].add(log);  if (code != 200) errorCodes[merchant].add(code);"],
+    ["n2", "for (code : errorCodes[merchant]) {"],
+    ["n3", "    failures = sum of count where code matches and T-29 <= t <= T;  successes = same for 200;"],
+    ["n4", "    bad = failures >= 5 && failures * 100 > successes;"],
+    ["n5", "    if (bad && !active.contains(m|code))  { TRIGGER; active.add(m|code); }"],
+    ["n6", "    if (!bad && active.contains(m|code))  { RESOLVE; active.remove(m|code); }"],
+    ["n7", "}"]
+  ],
+  examples: { "Official example 3": { logs: ["10,merchant1,500,6", "16,merchant2,500,6", "45,merchant1,200,1", "45,merchant2,200,1"] } },
+  showInput: ex => ex.logs,
+  simulate(ex) {
+    const R = recorder(), H = {}, E = {}, A = new Set();
+    ex.logs.forEach((l, r) => {
+      const f = l.split(","), T = +f[0], m = f[1], code = +f[2];
+      (H[m] = H[m] || []).push(f); if (code !== 200) (E[m] = E[m] || new Set()).add(code);
+      R.v("history[" + m + "]", H[m].map(x => x.join(",")).join("  ")); R.snap("n1", "Log at " + T + " for " + m + ".", { row: r, on: ["history[" + m + "]"] });
+      [...(E[m] || [])].forEach(cd => {
+        let fl = 0, sc = 0; H[m].forEach(x => { if (+x[0] >= T - 29 && +x[0] <= T) { if (+x[2] === cd) fl += +x[3]; if (+x[2] === 200) sc += +x[3]; } });
+        const bad = fl >= 5 && fl * 100 > sc; R.v("window", "[" + (T - 29) + ", " + T + "]: failures " + fl + ", successes " + sc + " → bad = " + bad);
+        R.snap("n4", "Re-check code " + cd + " in window [" + (T - 29) + ", " + T + "]: " + fl + " failures, " + sc + " successes. Bad = " + bad + ".", { row: r, on: ["window"] });
+        const key = m + "|" + cd;
+        if (bad && !A.has(key)) { A.add(key); R.out.push(T + ",TRIGGER," + m + "," + cd); R.v("active", set(A)); R.snap("n5", "Bad and not active yet: <b>TRIGGER</b>.", { row: r, newOut: true, on: ["active"] }); }
+        else if (!bad && A.has(key)) { A.delete(key); R.out.push(T + ",RESOLVE," + m + "," + cd); R.v("active", set(A)); R.snap("n6", "Active, but no longer bad (the old failures left the window): <b>RESOLVE</b>.", { row: r, newOut: true, on: ["active"] }); }
+        else R.snap("n7", bad ? "Still bad and already active: nothing new." : "Fine and not active: nothing.", { row: r });
+      });
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 12b + 15: Record Linkage ===== */
+function rlScore(a, b, w) { let s = 0; if (a[0] === b[0]) s += w.name; if (a[1] === b[1]) s += w.email; if (a[2] === b[2]) s += w.company; return Math.round(s * 100) / 100; }
+const RL = { rows: ["1,Alice,alice@gmail.com,Stripe", "2,Alicia,alice@gmail.com,Stripe", "3,Bob,bob@yahoo.com,Google", "5,Alicia,carol@outlook.com,Stripe"], w: { name: 0.2, email: 0.5, company: 0.3 }, th: 0.5, target: 1 };
+P.push({
+  day: 12, id: "d12b", title: "Record Linkage Part 1 (your code)",
+  idea: "Put the weights in a map. Find the target row. Score every other row <b>field by field</b>: each matching field adds its weight. Keep the ids with <code>score ≥ threshold</code>, sorted.",
+  trap: "<code>split(\",\", 2)</code> cuts only at the first comma: <code>[id, rest]</code>. The threshold is <code>&gt;=</code>, so an exact tie counts.",
+  code: [
+    ["p1", "for (weight) weightMap.put(name, Float.parseFloat(value));"],
+    ["p2", "for (row) { split(\",\", 2) -> [id, details];  if (id == targetId) save name/email/company; else store }"],
+    ["p3", "for (other) {"],
+    ["p4", "    score = 0;  if (name.equals(..)) score += w(name);  if (email..) += w(email);  if (company..) += w(company);"],
+    ["p5", "    if (score >= threshold) temp[count++] = id;"],
+    ["p6", "}"],
+    ["p7", "Arrays.sort(result);  return result;"]
+  ],
+  examples: { "Rows 1, 2, 3, 5": RL },
+  showInput: ex => ex.rows.concat(["weights: name 0.2, email 0.5, company 0.3", "threshold = 0.5, target = 1"]),
+  simulate(ex) {
+    const R = recorder(), rec = {}; ex.rows.forEach(r => { const p = r.split(","); rec[p[0]] = p.slice(1); });
+    R.v("target", rec[ex.target].join(", ")); R.snap("p2", "The target is row " + ex.target + ": " + c(rec[ex.target].join(", ")) + ".", { row: 0, on: ["target"] });
+    const keep = [];
+    Object.keys(rec).filter(k => +k !== ex.target).forEach(k => {
+      const s = rlScore(rec[ex.target], rec[k], ex.w); R.v("score " + k, s);
+      R.snap("p4", "Row " + k + " " + c(rec[k].join(", ")) + ": " + ["name", "email", "company"].map((f, j) => f + " " + (rec[k][j] === rec[ex.target][j] ? "✓ +" + ex.w[f] : "✗")).join(", ") + " = <b>" + s + "</b>.", { row: ex.rows.findIndex(x => x.startsWith(k + ",")), on: ["score " + k] });
+      if (s >= ex.th) keep.push(+k);
+      R.snap("p5", s >= ex.th ? s + " ≥ " + ex.th + ": keep " + k + "." : s + " &lt; " + ex.th + ": not linked <b>directly</b>.", { row: ex.rows.findIndex(x => x.startsWith(k + ",")) });
+    });
+    R.out.push(arr(keep.sort((a, b) => a - b))); R.snap("p7", "Sorted. Only direct links count here. Part 3 follows links further, with BFS.", { newOut: true });
+    return R.steps;
+  }
+});
+P.push({
+  day: 15, id: "d15a", title: "Record Linkage Part 3 (BFS)",
+  idea: "Links are <b>transitive</b>: 1–2 and 2–5 means 5 is in 1's group. Records are nodes, and a score ≥ threshold is an edge. <b>BFS</b> from the target: take a record, score it against every unvisited one, and queue the linked ones.",
+  trap: "Mark a record visited <b>when you add it</b> to the queue. Exclude the target and sort the result. Part 1's single loop would miss record 5.",
+  code: [
+    ["f1", "visited.add(targetId);  queue.add(targetId);"],
+    ["f2", "while (!queue.isEmpty()) {"],
+    ["f3", "    int current = queue.poll();"],
+    ["f4", "    for (other : ids) { if (visited.contains(other)) continue;"],
+    ["f5", "        if (similarity(current, other) >= threshold) { visited.add(other); queue.add(other); } }"],
+    ["f6", "}"],
+    ["f7", "result = visited minus target, sorted;"]
+  ],
+  examples: { "Official example 2": RL },
+  showInput: ex => ex.rows.concat(["weights: name 0.2, email 0.5, company 0.3", "threshold = 0.5, target = 1"]),
+  simulate(ex) {
+    const R = recorder(), rec = {}; ex.rows.forEach(r => { const p = r.split(","); rec[p[0]] = p.slice(1); });
+    const vis = new Set([String(ex.target)]), q = [String(ex.target)];
+    R.v("visited", set(vis)); R.v("queue", arr(q)); R.snap("f1", "Start BFS at the target.", { on: ["visited", "queue"] });
+    while (q.length) {
+      const cur = q.shift(); R.v("queue", arr(q)); R.v("current", cur); R.snap("f3", "Take " + cur + " off the queue.", { on: ["current", "queue"] });
+      Object.keys(rec).forEach(o => {
+        if (vis.has(o)) return;
+        const s = rlScore(rec[cur], rec[o], ex.w);
+        if (s >= ex.th) { vis.add(o); q.push(o); R.v("visited", set(vis)); R.v("queue", arr(q)); R.snap("f5", cur + "–" + o + " scores " + s + " ≥ " + ex.th + ": <b>linked</b>. Mark visited and queue it.", { on: ["visited", "queue"] }); }
+        else R.snap("f5", cur + "–" + o + " scores " + s + ": no link.", {});
+      });
+    }
+    const res = [...vis].map(Number).filter(x => x !== ex.target).sort((a, b) => a - b);
+    R.out.push(arr(res)); R.snap("f7", "Record 5 joined <b>through</b> 2, even though 1–5 only scores 0.3.", { newOut: true });
+    return R.steps;
+  }
+});
+
+/* ===== Day 13: Split Tender ===== */
+P.push({
+  day: 13, id: "d13a", title: "Split Tender Part 1 (your code)",
+  idea: "One card per customer: <code>customerDetail: customerId → \"cardId|balance\"</code>. For a charge: <code>giftCardUsed = Math.min(balance, charge)</code>. The rest goes on the credit card. Write the new balance back.",
+  trap: "ADD lines produce <code>\"\"</code> (use <code>Arrays.fill</code>). Only print the card if it paid something. The field order differs: ADD is customer then card; CHARGE is chargeId then customer.",
+  code: [
+    ["t1", "String[] result = new String[events.length];  Arrays.fill(result, \"\");"],
+    ["t2", "ADD:    if (amount > 0) customerDetail.put(customerId, cardId + \"|\" + amount);"],
+    ["t3", "CHARGE: String[] card = customerDetail.get(customerId).split(\"\\\\|\");"],
+    ["t4", "        long giftCardUsed = Math.min(balance, chargeAmount);"],
+    ["t5", "        long creditCardCharge = chargeAmount - giftCardUsed;"],
+    ["t6", "        customerDetail.put(customerId, cardId + \"|\" + (balance - giftCardUsed));"],
+    ["t7", "        result[i] = giftCardUsed > 0 ? creditCardCharge + \",\" + cardId + \":\" + giftCardUsed : \"\" + creditCardCharge;"]
+  ],
+  examples: { "Official example 3 (card runs out)": { ev: ["1,ADD_GIFTCARD,alice,g1,2550,50", "2,CHARGE,c1,alice,1025,10000", "3,CHARGE,c2,alice,2000,10000"] } },
+  showInput: ex => ex.ev,
+  simulate(ex) {
+    const R = recorder(), D = {};
+    ex.ev.forEach((e, r) => {
+      const t = e.split(",");
+      if (t[1] === "ADD_GIFTCARD") { D[t[2]] = t[3] + "|" + t[4]; R.v("customerDetail", JSON.stringify(D)); R.out.push('""'); R.snap("t2", "Store " + c(t[2] + " → " + t[3] + "|" + t[4]) + ". The output for an ADD is empty.", { row: r, on: ["customerDetail"], newOut: true }); return; }
+      const amt = +t[4], card = (D[t[3]] || "|0").split("|"), bal = +card[1];
+      R.v("card", card[0] + " with " + bal); R.snap("t3", "Charge " + amt + ". " + c(t[3]) + "'s card " + c(card[0]) + " has " + bal + ".", { row: r, on: ["card"] });
+      const used = Math.min(bal, amt), cc = amt - used; R.v("giftCardUsed", "min(" + bal + ", " + amt + ") = " + used); R.v("creditCardCharge", amt + " − " + used + " = " + cc);
+      R.snap("t5", "The gift card pays " + used + " and the credit card pays the rest, " + cc + ".", { row: r, on: ["giftCardUsed", "creditCardCharge"] });
+      D[t[3]] = card[0] + "|" + (bal - used); R.v("customerDetail", JSON.stringify(D)); R.snap("t6", "Write back the new balance: " + (bal - used) + ".", { row: r, on: ["customerDetail"] });
+      const out = used > 0 ? cc + "," + card[0] + ":" + used : String(cc); R.out.push(out); R.snap("t7", "Output " + c(out) + ".", { row: r, newOut: true });
+    });
+    return R.steps;
+  }
+});
+P.push({
+  day: 13, id: "d13b", title: "Split Tender Parts 2–4",
+  idea: "Cards per customer in a <b>TreeMap of TreeMaps</b>: <code>validBefore → (cardId → balance)</code>. Walking it gives the spending order. Skip expired cards (<code>time ≥ validBefore</code>). Part 3 adds a surcharge on the credit-card part (<code>floorEntry(zip)</code>). In Part 4, a refund goes back to the credit card first, and the rest becomes card <code>REFUND_id</code> with expiry <code>Long.MAX_VALUE</code>.",
+  trap: "Spending order is by expiry, then id. Printing order is by card id, so use a <code>TreeMap cardsUsed</code>. The surcharge applies only to the credit-card part. A refund's credit-card limit includes the surcharge.",
+  code: [
+    ["u1", "ADD:    addCard(customerCards, customerId, validBefore, cardId, amount);"],
+    ["u2", "CHARGE: for (validBefore : cards.keySet()) {         // earliest expiry first"],
+    ["u3", "            if (time >= validBefore) continue;        // expired"],
+    ["u4", "            for (cardId : inner.keySet()) { giftCardUsed = min(balance, remaining); remaining -= ...; cardsUsed.put(cardId, used); } }"],
+    ["u5", "        creditCardCharge = remaining + surcharge(remaining, zip, surcharges);   // Part 3"],
+    ["u6", "        chargeDetail.put(chargeId, customerId + \"|\" + creditCardCharge);        // Part 4"],
+    ["u7", "        result = creditCardCharge + \",cardId:used\" for cardsUsed (id order)"],
+    ["u8", "REFUND: creditCardRefund = min(refund, creditCardCharge);  rest -> addCard(..., Long.MAX_VALUE, \"REFUND_\" + id, rest);"]
+  ],
+  examples: { "Part 2: expiry order": { ev: ["1,ADD_GIFTCARD,cust1,gc1,5000,10", "2,ADD_GIFTCARD,cust1,gc2,4000,5", "3,CHARGE,chg1,cust1,6000,10000", "11,CHARGE,chg2,cust1,1000,10000"], sur: [] },
+    "Parts 3–4: surcharge + refund": { ev: ["1,ADD_GIFTCARD,cust1,gc1,5000,10", "2,CHARGE,chg1,cust1,15000,90210", "3,REFUND,chg1,12000"], sur: [[90000, 99999, 0.05]] } },
+  showInput: ex => ex.ev.concat(ex.sur.map(s => "surcharge: " + s[0] + "-" + s[1] + ":" + s[2])),
+  simulate(ex) {
+    const R = recorder(), C = {}, CD = {};
+    const show = cu => Object.keys(C[cu] || {}).map(Number).sort((a, b) => a - b).map(v => (v > 1e15 ? "MAX" : v) + " → {" + Object.keys(C[cu][v]).sort().map(k => k + ": " + C[cu][v][k]).join(", ") + "}").join("\n");
+    const add = (cu, vb, id, a) => { C[cu] = C[cu] || {}; C[cu][vb] = C[cu][vb] || {}; C[cu][vb][id] = a; };
+    ex.ev.forEach((e, r) => {
+      const t = e.split(","), time = +t[0];
+      if (t[1] === "ADD_GIFTCARD") { add(t[2], +t[5], t[3], +t[4]); R.v("customerCards[" + t[2] + "]", show(t[2])); R.out.push('""'); R.snap("u1", "Add " + c(t[3]) + " under expiry " + t[5] + ". The TreeMap keeps the expiries sorted.", { row: r, on: ["customerCards[" + t[2] + "]"], newOut: true }); return; }
+      if (t[1] === "CHARGE") {
+        const cu = t[3]; let rem = +t[4]; const used = {};
+        Object.keys(C[cu] || {}).map(Number).sort((a, b) => a - b).forEach(vb => {
+          if (time >= vb) { R.snap("u3", "Time " + time + " ≥ validBefore " + vb + ": these cards are <b>expired</b>. Skip.", { row: r }); return; }
+          Object.keys(C[cu][vb]).sort().forEach(id => { const b = C[cu][vb][id], u = Math.min(b, rem); if (u > 0) { C[cu][vb][id] = b - u; rem -= u; used[id] = u; R.v("customerCards[" + cu + "]", show(cu)); R.v("remaining", rem); R.snap("u4", c(id) + " (expires " + (vb > 1e15 ? "never" : vb) + ") pays min(" + b + ", " + (rem + u) + ") = " + u + ". Remaining " + rem + ".", { row: r, on: ["remaining", "customerCards[" + cu + "]"] }); } });
+        });
+        let s = 0; const z = +t[5]; ex.sur.forEach(x => { if (z >= x[0] && z <= x[1]) s = Math.floor(rem * x[2]); });
+        const cc = rem + s; R.v("creditCardCharge", rem + " + surcharge " + s + " = " + cc);
+        R.snap("u5", "The credit card pays the remaining " + rem + (s ? ", plus " + s + " (zip " + z + " → floorEntry gives that range's rate)" : "") + " = " + cc + ".", { row: r, on: ["creditCardCharge"] });
+        CD[t[2]] = cu + "|" + cc; if (ex.sur.length) { R.v("chargeDetail", JSON.stringify(CD)); R.snap("u6", "Remember the charge's customer and credit-card amount, for refunds.", { row: r, on: ["chargeDetail"] }); }
+        const out = cc + Object.keys(used).sort().map(k => "," + k + ":" + used[k]).join(""); R.out.push(out); R.snap("u7", "Cards are listed in <b>id order</b>: " + c(out) + ".", { row: r, newOut: true });
+      } else {
+        const d = CD[t[2]].split("|"), ref = +t[3], ccr = Math.min(ref, +d[1]), rest = ref - ccr;
+        R.v("refund", "credit card min(" + ref + ", " + d[1] + ") = " + ccr + ", rest " + rest);
+        R.snap("u8", "Refund " + ref + ": real money first, up to what the card paid (" + d[1] + ").", { row: r, on: ["refund"] });
+        if (rest > 0) { add(d[0], 9e15, "REFUND_" + t[2], rest); R.v("customerCards[" + d[0] + "]", show(d[0])); R.snap("u8", "The other " + rest + " becomes card " + c("REFUND_" + t[2]) + ", which never expires (Long.MAX_VALUE sorts last).", { row: r, on: ["customerCards[" + d[0] + "]"] }); }
+        R.out.push(ccr + "," + rest); R.snap("u8", "Output " + c(ccr + "," + rest) + ".", { row: r, newOut: true });
+      }
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 13: Payout Parts 2-3 ===== */
+function nextAfter(day, f, iv) { return day < f ? f : f + (Math.floor((day - f) / iv) + 1) * iv; }
+P.push({
+  day: 13, id: "d13c", title: "Payout Scheduler Parts 2–3",
+  idea: "Each merchant has <code>long[]{first, interval, hold}</code>. <code>nextPayoutAfter(day)</code>: before the first payout → <code>first</code>; otherwise <code>first + ((day − first) / interval + 1) × interval</code>. Group with <code>TreeMap&lt;day, TreeMap&lt;merchant, total&gt;&gt;</code>. Part 3: <code>wait = max(hold, 1)</code>, payout = <code>nextPayoutAfter(day + wait − 1)</code>.",
+  trap: "Strictly after. On the same day, two merchants get two lines, sorted by name. A hold of 0 still waits 1 day.",
+  code: [
+    ["v1", "schedule.put(merchant, new long[]{first, interval, hold});"],
+    ["v2", "for (txn) {"],
+    ["v3", "    long wait = Math.max(s[2], 1);                       // Part 3 (Part 2: wait = 1)"],
+    ["v4", "    long payoutDay = nextPayoutAfter(day + wait - 1, s);"],
+    ["v5", "    totals[payoutDay][merchant] += amount;  ids[payoutDay][merchant].add(id);"],
+    ["v6", "}"],
+    ["v7", "for (day : totals) for (merchant : totals[day]) out.add(\"Day d: merchant $x.yy [ids]\");"],
+    ["c", "", 1],
+    ["v8", "long nextPayoutAfter(day, s) { if (day < first) return first; return first + ((day - first) / interval + 1) * interval; }"]
+  ],
+  examples: { "Part 2, official 1": { m: [["cove", 14, 100, 0], ["acme", 7, 7, 0], ["bolt", 5, 10, 0]], tx: ["t1,1250,2,acme", "t2,800,7,acme", "t3,4000,4,bolt", "t4,999,5,bolt", "t5,100,13,acme", "t6,50,13,bolt", "t7,1,10,cove"] },
+    "Part 3, holds": { m: [["cove", 14, 100, 1], ["acme", 7, 7, 3], ["bolt", 5, 10, 0]], tx: ["t1,1250,2,acme", "t2,800,5,acme", "t3,4000,4,bolt", "t4,999,5,bolt", "t5,100,11,acme", "t6,50,13,bolt", "t7,1,10,cove"] } },
+  showInput: ex => ex.m.map(m => "merchant " + m[0] + ": first " + m[1] + ", every " + m[2] + ", hold " + m[3]).concat(ex.tx),
+  simulate(ex) {
+    const R = recorder(), S = {}, T = {}; ex.m.forEach(m => S[m[0]] = m.slice(1));
+    R.v("schedule", Object.keys(S).map(k => k + " → [" + S[k].join(", ") + "]").join("\n")); R.snap("v1", "Each merchant's schedule as a <code>long[]</code>.", { on: ["schedule"] });
+    ex.tx.forEach((t, r) => {
+      const f = t.split(","), d = +f[2], s = S[f[3]], w = Math.max(s[2], 1), pd = nextAfter(d + w - 1, s[0], s[1]);
+      R.v("payoutDay", (s[2] > 0 ? "wait " + w + " → after day " + (d + w - 1) : "after day " + d) + " → " + pd);
+      R.snap("v4", c(f[0]) + " (" + f[3] + ", day " + d + (s[2] ? ", hold " + s[2] : "") + "): " + f[3] + " pays on " + s[0] + ", " + (s[0] + s[1]) + ", " + (s[0] + 2 * s[1]) + "… The first payout strictly after day " + (d + w - 1) + " is <b>" + pd + "</b>.", { row: ex.m.length + r, on: ["payoutDay"] });
+      T[pd] = T[pd] || {}; T[pd][f[3]] = T[pd][f[3]] || [0, []]; T[pd][f[3]][0] += +f[1]; T[pd][f[3]][1].push(f[0]);
+      R.v("totals", Object.keys(T).map(Number).sort((a, b) => a - b).map(dd => dd + " → {" + Object.keys(T[dd]).sort().map(m => m + ": " + T[dd][m][0]).join(", ") + "}").join("\n"));
+      R.snap("v5", "Add it to day " + pd + ", merchant " + f[3] + ".", { row: ex.m.length + r, on: ["totals"] });
+    });
+    Object.keys(T).map(Number).sort((a, b) => a - b).forEach(dd => Object.keys(T[dd]).sort().forEach(m => { const ct = T[dd][m][0]; R.out.push("Day " + dd + ": " + m + " $" + Math.floor(ct / 100) + "." + String(ct % 100).padStart(2, "0") + " [" + T[dd][m][1].join(", ") + "]"); R.snap("v7", "TreeMap inside TreeMap: day order, then merchant name.", { newOut: true }); }));
+    return R.steps;
+  }
+});
+
+/* ===== Day 14a: KYC ===== */
+P.push({
+  day: 14, id: "d14a", title: "Business Account KYC (Parts 1–5)",
+  idea: "Trim the fields, then run 4 checks <b>in order</b>, returning the first error: <b>MISSING_FIELD</b> (6 non-empty), <b>INVALID_DESCRIPTOR_LENGTH</b> (5–31), <b>GENERIC_DESCRIPTOR</b> (exact blocklist, ignoring case), <b>NAME_MISMATCH</b> (shared tokens × 2 &lt; smaller set).",
+  trap: "Use <code>split(\",\", -1)</code>. The blocklist is an exact match, not \"contains\". Tokens come from <code>split(\"[^A-Z0-9]+\")</code> after uppercasing, minus ignored words. Trailing empty lines are ignored; empty lines in the middle are rows.",
+  code: [
+    ["w1", "fields = line.split(\",\", -1), each trimmed;"],
+    ["w2", "if (fields.length != 6 || any empty) return \"MISSING_FIELD\";"],
+    ["w3", "if (descriptor.length() < 5 || > 31) return \"INVALID_DESCRIPTOR_LENGTH\";"],
+    ["w4", "if (GENERIC.contains(descriptor.toUpperCase())) return \"GENERIC_DESCRIPTOR\";"],
+    ["w5", "nameTokens = tokens(f[0]); profileTokens = tokens(f[1]);   // UPPER, split [^A-Z0-9]+, drop INC/LLC/..."],
+    ["w6", "if (shared * 2 < smaller) return \"NAME_MISMATCH\";"],
+    ["w7", "return null;  -> \"VERIFIED: name | OK\""]
+  ],
+  examples: { "Official 1 + 2": { rows: ["Pawsome Pets Inc.,Pawsome Pets,PAWSOME PETS,Pawsome,pawsome.example,Pet supplies", "Bean Bliss Coffee Company,Bean Bliss,,Bean,bean.example,Coffee beans", "Global Goods Marketplace Inc.,Global Goods,RETAIL,Global,goods.example,General products", "North Star Labs,Totally Different,STAR SERVICES,Star,north.example,Software"] } },
+  showInput: ex => ["(header)"].concat(ex.rows),
+  simulate(ex) {
+    const R = recorder(), GEN = ["ONLINE STORE", "ECOMMERCE", "RETAIL", "SHOP", "GENERAL MERCHANDISE"], IGN = ["THE", "INC", "INCORPORATED", "LLC", "LTD", "LIMITED", "CORP", "CORPORATION", "COMPANY", "CO"];
+    const tok = s => new Set(s.toUpperCase().split(/[^A-Z0-9]+/).filter(x => x && !IGN.includes(x)));
+    ex.rows.forEach((l, r) => {
+      const f = l.split(",").map(x => x.trim()); R.v("fields", H + boxes(f, "")); ["nameTokens", "profileTokens", "shared"].forEach(n => R.del(n));
+      R.snap("w1", "Row: " + c(f[0]) + ".", { row: r + 1, on: ["fields"] });
+      let err = null;
+      if (f.length !== 6 || f.some(x => !x)) { err = "MISSING_FIELD"; R.snap("w2", "A field is empty, so MISSING_FIELD. Stop.", { row: r + 1 }); }
+      else if (f[2].length < 5 || f[2].length > 31) { err = "INVALID_DESCRIPTOR_LENGTH"; R.snap("w3", "Length " + f[2].length + ".", { row: r + 1 }); }
+      else if (GEN.includes(f[2].toUpperCase())) { R.snap("w3", "Descriptor " + c(f[2]) + " has length " + f[2].length + ", which is fine.", { row: r + 1 }); err = "GENERIC_DESCRIPTOR"; R.snap("w4", c(f[2]) + " is exactly a blocked word, so GENERIC_DESCRIPTOR.", { row: r + 1 }); }
+      else {
+        R.snap("w4", "Length " + f[2].length + " is fine, and " + c(f[2]) + " is not on the blocklist.", { row: r + 1 });
+        const a = tok(f[0]), b = tok(f[1]); let sh = 0; a.forEach(x => { if (b.has(x)) sh++; }); const sm = Math.min(a.size, b.size);
+        R.v("nameTokens", set(a)); R.v("profileTokens", set(b)); R.v("shared", sh + " (need " + sh + "×2 ≥ " + sm + ")");
+        R.snap("w5", "Tokens: uppercase, split on anything that isn't a letter or digit, drop INC/LLC/…", { row: r + 1, on: ["nameTokens", "profileTokens"] });
+        if (!a.size || !b.size || sh * 2 < sm) { err = "NAME_MISMATCH"; R.snap("w6", sh + " × 2 &lt; " + sm + ": NAME_MISMATCH.", { row: r + 1, on: ["shared"] }); }
+        else R.snap("w6", sh + " × 2 ≥ " + sm + ": at least half match. OK.", { row: r + 1, on: ["shared"] });
+      }
+      R.out.push((err ? "NOT VERIFIED: " : "VERIFIED: ") + f[0] + " | " + (err || "OK")); R.snap("w7", "Format the line.", { row: r + 1, newOut: true });
+    });
+    return R.steps;
+  }
+});
+
+/* ===== Day 14b: Deployment Window ===== */
+P.push({
+  day: 14, id: "d14b", title: "Deployment Window Scheduler (mock #2)",
+  idea: "A week is only 10080 minutes. Mark every minute in two <code>boolean[10080]</code> arrays, <b>allowed</b> and <b>frozen</b> (converted to UTC with wrap-around in Part 2). Then walk the week once and cut it into <b>runs</b> of deployable minutes.",
+  trap: "Windows are half-open: mark <code>start..end−1</code>. Use <code>((x % W) + W) % W</code> for negatives. Loop to <code>m == WEEK</code> to close the last run. Clip to the earliest start before checking the length.",
+  code: [
+    ["dd1", "boolean[] allowed = new boolean[WEEK], frozen = new boolean[WEEK];"],
+    ["dd2", "part2: earliestStart = now + lead;  minLength;  k;"],
+    ["dd3", "for (window) for (local = start; local < end; local++) {"],
+    ["dd4", "    utc = ((local - offset) % WEEK + WEEK) % WEEK;   allowed/frozen[utc] = true; }"],
+    ["dd5", "for (m = 0; m <= WEEK; m++) { deployable = m < WEEK && allowed[m] && !frozen[m];"],
+    ["dd6", "    if (deployable && runStart == -1) runStart = m;"],
+    ["dd7", "    else if (!deployable && runStart != -1) { from = max(runStart, earliestStart);"],
+    ["dd8", "        if (m - from >= minLength && result.size() < k) result.add({from, m});  runStart = -1; } }"]
+  ],
+  examples: { "Part 1": { part: 1, rows: ["540,600,allowed", "570,585,freeze"] }, "Part 2 (time zone)": { part: 2, rows: ["1020,0,10,5", "540,600,allowed,-480", "550,565,freeze,-480"] } },
+  showInput: ex => ex.rows,
+  simulate(ex) {
+    const R = recorder(), W = 10080, A = new Set(), F = new Set(); let early = 0, minL = 1, k = 1e9, first = 0;
+    if (ex.part === 2) { const s = ex.rows[0].split(","); early = +s[0] + +s[1]; minL = +s[2]; k = +s[3]; first = 1; R.v("settings", "earliest " + early + ", min length " + minL + ", k " + k); R.snap("dd2", "Part 2 settings: earliest start = now + lead = " + early + ".", { row: 0, on: ["settings"] }); }
+    const rng = s => { const a = [...s].sort((x, y) => x - y); if (!a.length) return "none"; const out = []; let st = a[0], pv = a[0]; for (const x of a.slice(1)) { if (x !== pv + 1) { out.push(st + ".." + pv); st = x; } pv = x; } out.push(st + ".." + pv); return out.join(", "); };
+    for (let r = first; r < ex.rows.length; r++) {
+      const f = ex.rows[r].split(","), off = ex.part === 2 ? +f[3] : 0;
+      for (let L = +f[0]; L < +f[1]; L++) (f[2] === "allowed" ? A : F).add(((L - off) % W + W) % W);
+      R.v("allowed", rng(A)); R.v("frozen", rng(F));
+      R.snap("dd4", "Mark minutes " + f[0] + ".." + (+f[1] - 1) + (off ? " in UTC: local − (" + off + ") = +" + (-off) + " → " + (+f[0] - off) + ".." + (+f[1] - 1 - off) : "") + " as " + f[2] + ".", { row: r, on: [f[2] === "allowed" ? "allowed" : "frozen"] });
+    }
+    const res = []; let rs = -1; const lo = Math.min(...A), hi = Math.max(...A) + 1;
+    for (let m = lo; m <= hi; m++) {
+      const dep = m < W && A.has(m) && !F.has(m);
+      if (dep && rs === -1) { rs = m; R.v("runStart", rs); R.snap("dd6", "Minute " + m + " is deployable: a run starts.", { on: ["runStart"] }); }
+      else if (!dep && rs !== -1) { const from = Math.max(rs, early); const keep = m - from >= minL && res.length < k; if (keep) res.push([from, m]); R.v("run", "[" + rs + ", " + m + ")" + (from !== rs ? " clipped to [" + from + ", " + m + ")" : "") + (keep ? " → keep" : " → too short")); if (keep) R.out.push("[" + from + ", " + m + "]"); R.snap("dd8", "Minute " + m + " isn't deployable (" + (F.has(m) ? "frozen" : "not allowed") + "), so the run " + c("[" + rs + ", " + m + ")") + " ends.", { on: ["run"], newOut: keep }); rs = -1; }
+    }
+    return R.steps;
+  }
+});
+
+/* ---------- spoken problem statements (what the interviewer would say) ---------- */
+const ASK = {
+  d2a: "You get CSV rows with six columns. For each row, check four rules in order: six non-empty fields, a fifth field of length five to thirty one, no forbidden word in the name, and enough name words appearing in the description or code. Report the first rule that fails, or valid.",
+  d2b: "Each record is already split into fields, and every column has a type: string, integer, decimal or boolean. Some columns are required. Return true for a record only if every field is OK.",
+  d3a: "Each line is tab separated. The first piece is a date you ignore. A line is valid when exactly five fields follow and none of them is blank.",
+  d3b: "You get column names, records, the columns to select, and filters. Return the selected columns of every record that matches all filters, or INVALID if any column name doesn't exist.",
+  d4a: "Read a CSV of payments and compute a fee for each one. Completed payments pay a percentage plus a fixed fee that depends on provider and country. Failed or pending payments pay zero.",
+  d4b: "Same fees, but merchants get a volume discount. Their eleventh to fiftieth successful payment gets ten percent off, and so on. The discount depends on how many successful payments came before.",
+  d4c: "Fees are waived for a merchant and provider pair once that pair has already done more than ten thousand in completed volume.",
+  d4d: "Each provider and country has fee tiers based on how much volume the merchant's channel has done before. Pick the right tier for each payment.",
+  d5a: "Given a country, a list of items with quantities, and a price per unit for each country and product, return the total shipping cost.",
+  d5b: "Now each product has price tiers. The first units cost one price, the next units another. Price each item by filling the tiers from the lowest up.",
+  d5c: "Same tiers, but a tier can be fixed, which charges one flat fee for the whole tier, or incremental, which charges per unit.",
+  d6a: "Match one payment to an invoice. First by an invoice id written in the memo, then by exact amount, then by an amount within a forgiveness range. If several match, take the earliest due date.",
+  d6b: "Two tables of bank balances. For a given month, take each account's latest row in each table and say whether the balances match.",
+  d7a: "Process INIT, FUND and BALANCE commands. Money sent by wire, ACH or stablecoin arrives on different days, with cutoff hours and weekends. A balance only counts money that has already arrived.",
+  d7b: "Add up transactions per account and print every account whose final balance is not zero, sorted by name.",
+  d7c: "Process transactions in order, but reject any transaction that would make a balance negative. Return the rejected ones.",
+  d8a: "You get rules like BLOCK if a condition, checked in order, and a list of attributes. Return the action of the first rule whose condition is true, or ACCEPT if none is. AND binds tighter than OR.",
+  d8b: "For each transaction, it is denied if any rule is true. Rules use AND and OR with equal priority, so evaluate left to right, with brackets first.",
+  d8c: "Turn a boolean rule into prefix form, like AND of two comparisons, or say INVALID if the rule is malformed. NOT first, then AND, then OR.",
+  d9a: "Process REGISTER, SET_HEALTHY, DISTANCE and ROUTE commands for datacenters. ROUTE sends a request to the nearest healthy datacenter that still has capacity.",
+  d9b: "Process payment events: create, authorize, capture, refund, and merchant risk updates. Each payment follows a state machine, and events the state doesn't allow are ignored.",
+  d9c: "Process CREATE, APPROVE, CAPTURE and CANCEL commands for payments. Captures can be partial, but never more than the approved amount. Invalid commands return ERROR and change nothing.",
+  d10a: "Rows describe tasks and subtasks. Print the tree: each root task, then its children indented, with a bar dash before every child except the last, which gets a backslash dash.",
+  d10b: "Lines arrive in any order, each a task or a subtask with a date. Print the tasks sorted by date then id, each followed by its subtasks in the same order, marking the last child. In the team screen there was no function stub, so you read standard input until it ends.",
+  d11a: "Build each user's monthly bill. Subscriptions cost a monthly price, plan changes happen on given days so you prorate over thirty days, usage is charged with tiered prices, and you floor the total once at the end.",
+  d11b: "Each transaction has an amount and a day. Payouts happen every interval days. Group transactions by the first payout day strictly after their day, and print each payout's total in dollars with its transaction ids.",
+  d11c: "Build a month's calendar grid with seven columns, starting the week on a given day. Days before the first and after the last are zero.",
+  d12a: "Logs arrive in time order with merchant, status code and count. Trigger an alert when an error code has at least five failures, and more than one percent of successes, in the last thirty seconds. Resolve it when that's no longer true.",
+  d12b: "Given records with name, email and company, and a weight for each field, return the ids of records whose similarity to the target is at least the threshold.",
+  d15a: "Same records and weights, but linking is transitive. Return every record connected to the target through any chain of links.",
+  d13a: "Customers add one gift card each. When a charge comes in, use as much gift card balance as possible, and put the rest on the credit card. Output the credit card amount and what the gift card paid.",
+  d13b: "Now customers have several gift cards with expiry times. Spend the soonest-expiring card first and skip expired ones. Part three adds a zip-code surcharge on the credit-card part. Part four adds refunds: credit card first, the rest as a new gift card that never expires.",
+  d13c: "Each merchant has their own first payout day and interval. Group transactions by merchant payout day. Part three adds a hold: a transaction must wait at least that many days before payout.",
+  d14a: "Validate business rows for KYC. Check, in order: all six fields present, descriptor length five to thirty one, descriptor not generic, and business name and profile name sharing enough words. Output verified or the first error.",
+  d14b: "Given allowed and freeze windows over a week of minutes, return the merged windows where deploying is allowed. Part two adds time zones, an earliest start, a minimum length and a limit k."
+};
+
+/* ---------- engine ---------- */
+P.sort((a, b) => a.day - b.day);
+const $ = id => document.getElementById(id);
+let prob = null, exName = null, steps = [], i = 0, timer = null, inputLines = [];
+
+function days() { return [...new Set(P.map(p => p.day))]; }
+function renderPicker(day) {
+  $("days").innerHTML = '<span class="label" style="margin:0">Day</span>' + days().map(d => '<button class="chip day" type="button" data-day="' + d + '" aria-pressed="' + (d === day) + '">Day ' + d + "</button>").join("");
+  $("probs").innerHTML = P.filter(p => p.day === day).map(p => '<button class="chip" type="button" data-prob="' + p.id + '" aria-pressed="' + (prob && p.id === prob.id) + '">' + esc(p.title) + "</button>").join("");
+}
+function loadProblem(p) {
+  stop(); hush(); prob = p; renderPicker(p.day);
+  $("idea").innerHTML = "<b>Idea.</b> " + p.idea + '<span class="trap"><b>Trap.</b> ' + p.trap + "</span>";
+  const names = Object.keys(p.examples);
+  $("examples").innerHTML = '<span class="label" style="margin:0">Example</span>' + names.map(n => '<button class="chip" type="button" data-ex="' + esc(n) + '">' + esc(n) + "</button>").join("");
+  loadExample(names[0]);
+}
+function loadExample(name) {
+  stop(); exName = name;
+  const ex = prob.examples[name];
+  inputLines = prob.showInput(ex);
+  steps = prob.simulate(ex);
+  document.querySelectorAll("[data-ex]").forEach(b => b.setAttribute("aria-pressed", b.dataset.ex === name));
+  $("scrub").max = steps.length - 1;
+  go(0);
+}
+function render() {
+  const s = steps[i];
+  $("explain").innerHTML = s.text;
+  $("counter").textContent = "Step " + (i + 1) + " of " + steps.length;
+  $("scrub").value = i;
+  $("prev").disabled = i === 0;
+  $("next").disabled = i === steps.length - 1;
+  $("code").innerHTML = prob.code.map(([id, text, cm]) => '<span class="ln' + (cm ? " comment" : "") + (id === s.line ? " on" : "") + '">' + (text ? esc(text) : " ") + "</span>").join("");
+  $("rows").innerHTML = inputLines.map((r, k) => '<div class="' + (k === s.row ? "on" : "") + '">' + esc(r) + "</div>").join("");
+  $("vars").innerHTML = s.vars.length ? s.vars.map(([k, v]) => {
+    const val = typeof v === "string" && v.startsWith(H) ? v.slice(H.length) : esc(v);
+    return '<div class="row' + (s.on.includes(k) ? " on" : "") + '"><span class="k">' + esc(k) + '</span><span class="v">' + val + "</span></div>";
+  }).join("") : '<span class="empty">Nothing yet</span>';
+  $("out").innerHTML = s.out.length ? s.out.map((o, k) => '<div class="' + (s.newOut && k === s.out.length - 1 ? "new" : "") + '">' + esc(o) + "</div>").join("") : '<span class="empty">empty</span>';
+  const on = $("code").querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+/* ---------- audio (browser's built-in speech) ---------- */
+function plain(html) { const d = document.createElement("div"); d.innerHTML = html; return (d.textContent || "").replace(/\s+/g, " ").replace(/\|/g, " bar ").replace(/→/g, " gives ").replace(/≤/g, " at most ").replace(/≥/g, " at least "); }
+function speak(text) {
+  try {
+    if (!("speechSynthesis" in window)) { $("audiomsg").textContent = "This browser has no built-in voice. Open the copy on your Mac in Chrome or Safari."; return; }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = +$("rate").value; u.lang = "en-GB";
+    const v = window.speechSynthesis.getVoices().find(x => /en-(GB|IE|US)/.test(x.lang) && /Daniel|Google|Samantha|Moira|Karen|Serena/.test(x.name));
+    if (v) u.voice = v;
+    window.speechSynthesis.speak(u);
+    $("audiomsg").textContent = "";
+  } catch (e) { $("audiomsg").textContent = "Audio isn't available here. Open the copy on your Mac."; }
+}
+function hush() { try { window.speechSynthesis.cancel(); } catch (e) {} }
+function talkTrack(p) {
+  return "Problem. " + p.title + ". " + (ASK[p.id] || "") + " ... The approach. " + plain(p.idea) + " ... Watch out. " + plain(p.trap) +
+    " ... Now press Next, and watch the code run on the example.";
+}
+/* ---------- video mode: narrated scenes, then the code runs itself ---------- */
+let V = null;   // { scenes, k, paused, token }
+function sayThen(text, done) {
+  $("caption").textContent = text;
+  const token = V.token;
+  const finish = () => { if (V && V.token === token && !V.paused) done(); };
+  const fallbackMs = Math.max(2500, text.split(" ").length * 380 / (+$("rate").value || 1));
+  let ok = false;
+  try {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = +$("rate").value; u.lang = "en-GB";
+      const v = window.speechSynthesis.getVoices().find(x => /en-(GB|IE|US)/.test(x.lang) && /Daniel|Google|Samantha|Moira|Karen|Serena/.test(x.name)); if (v) u.voice = v;
+      let ended = false;
+      u.onend = () => { if (!ended) { ended = true; setTimeout(finish, 350); } };
+      u.onerror = () => { if (!ended) { ended = true; setTimeout(finish, fallbackMs); } };
+      window.speechSynthesis.speak(u); ok = true;
+      setTimeout(() => { if (!ended && !window.speechSynthesis.speaking) { ended = true; finish(); } }, fallbackMs + 4000);
+    }
+  } catch (e) {}
+  if (!ok) setTimeout(finish, fallbackMs);
+}
+function buildScenes(p) {
+  const exName = Object.keys(p.examples)[0], ex = p.examples[exName];
+  const ideaParts = plain(p.idea).split(/(?<=\.)\s+/).filter(Boolean);
+  const trapParts = plain(p.trap).split(/(?<=\.)\s+/).filter(Boolean);
+  const sc = [
+    { name: "1 · The problem", html: '<div class="big">' + esc(p.title) + "</div>", say: "Day " + p.day + ". " + p.title + ". Here is what the interviewer asks." },
+    { name: "1 · The problem", html: '<div class="big">' + esc(ASK[p.id] || "") + "</div>", say: ASK[p.id] || "" },
+    { name: "2 · The example", html: "<pre>" + esc(p.showInput(ex).join("\n")) + "</pre>", say: "Here is the example we will trace. Look at the input for a moment." },
+    { name: "3 · The intuition", html: "", say: "", build: true, parts: ideaParts, kind: "Intuition" },
+    { name: "4 · Watch out", html: "", say: "", build: true, parts: trapParts, kind: "Trap" },
+    { name: "5 · Watch the code run", html: '<div class="big">Now watch the code run, one line at a time.</div>', say: "Now watch the code run on this example. Follow the yellow line, and the variables on the right.", run: true, ex: exName }
+  ];
+  return sc;
+}
+function playScene() {
+  if (!V) return;
+  const s = V.scenes[V.k];
+  $("sceneName").textContent = s.name;
+  $("dots").innerHTML = V.scenes.map((_, k) => "<i" + (k <= V.k ? ' class="on"' : "") + "></i>").join("");
+  const next = () => { V.k++; if (V.k < V.scenes.length) playScene(); else endVideo(); };
+  if (s.build) {   // reveal one bullet per sentence, speaking each
+    $("stageBody").innerHTML = ""; let b = 0;
+    const one = () => {
+      if (b >= s.parts.length) { next(); return; }
+      const d = document.createElement("div"); d.className = "bullet"; d.textContent = s.parts[b]; $("stageBody").appendChild(d);
+      sayThen((b === 0 ? s.kind + ". " : "") + s.parts[b], () => { b++; one(); });
+    };
+    one(); return;
+  }
+  $("stageBody").innerHTML = s.html;
+  if (s.run) {
+    sayThen(s.say, () => { loadExample(s.ex); V.running = true; stepRun(); });
+    return;
+  }
+  sayThen(s.say, next);
+}
+function stepRun() {
+  if (!V || V.paused) return;
+  const s = steps[i];
+  $("stageBody").innerHTML = '<div class="big">Step ' + (i + 1) + " of " + steps.length + "</div>";
+  sayThen(plain(s.text), () => {
+    if (i < steps.length - 1) { go(i + 1, true); stepRun(); }
+    else { $("stageBody").innerHTML = '<div class="big">Done. Output: ' + esc(s.out.slice(-3).join(" · ")) + "</div>"; sayThen("That's the whole run. Remember the trap, and say this plan out loud in the interview.", endVideo); }
+  });
+}
+function endVideo() {
+  if (!V) return;
+  const goNext = $("vNextProb").checked; const idx = P.indexOf(prob);
+  if (goNext && idx < P.length - 1) { const nxt = P[idx + 1]; loadProblem(nxt); startVideo(); return; }
+  $("caption").textContent = "Finished. Pick another problem or press Play as video again.";
+  V = null;
+}
+function startVideo() {
+  hush(); stop();
+  V = { scenes: buildScenes(prob), k: 0, paused: false, token: Math.random(), running: false };
+  $("stage").hidden = false; $("vPause").textContent = "Pause";
+  $("stage").scrollIntoView({ block: "start", behavior: "smooth" });
+  playScene();
+}
+$("video").addEventListener("click", startVideo);
+$("vClose").addEventListener("click", () => { V = null; hush(); $("stage").hidden = true; });
+$("vSkip").addEventListener("click", () => { if (!V) return; V.token = Math.random(); hush(); if (V.running) { if (i < steps.length - 1) { go(i + 1, true); stepRun(); } else endVideo(); } else { V.k++; if (V.k < V.scenes.length) playScene(); else endVideo(); } });
+$("vPause").addEventListener("click", () => {
+  if (!V) return;
+  if (!V.paused) { V.paused = true; V.token = Math.random(); hush(); $("vPause").textContent = "Resume"; }
+  else { V.paused = false; V.token = Math.random(); $("vPause").textContent = "Pause"; if (V.running) stepRun(); else playScene(); }
+});
+$("listen").addEventListener("click", () => speak(talkTrack(prob)));
+$("hush").addEventListener("click", hush);
+
+function go(n, fromVideo) {
+  const moved = n !== i;
+  i = Math.max(0, Math.min(steps.length - 1, n)); render();
+  if (!fromVideo && V && V.running) { V.token = Math.random(); V.paused = true; hush(); $("vPause").textContent = "Resume"; }
+  if (!fromVideo && moved && $("narrate").checked) speak(plain(steps[i].text));
+}
+function stop() { if (timer) { clearInterval(timer); timer = null; $("play").textContent = "Play"; } }
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.day) { const d = +t.dataset.day; loadProblem(P.find(p => p.day === d)); }
+  else if (t.dataset.prob) loadProblem(P.find(p => p.id === t.dataset.prob));
+  else if (t.dataset.ex) loadExample(t.dataset.ex);
+});
+$("next").addEventListener("click", () => { stop(); go(i + 1); });
+$("prev").addEventListener("click", () => { stop(); go(i - 1); });
+$("restart").addEventListener("click", () => { stop(); go(0); });
+$("scrub").addEventListener("input", e => { stop(); go(+e.target.value); });
+$("play").addEventListener("click", () => {
+  if (timer) { stop(); return; }
+  if (i === steps.length - 1) go(0);
+  $("play").textContent = "Pause";
+  timer = setInterval(() => { if (i >= steps.length - 1) stop(); else go(i + 1); }, 1500);
+});
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") { stop(); go(i + 1); }
+  if (e.key === "ArrowLeft") { stop(); go(i - 1); }
+});
+let start = P[0];
+try { const h = location.hash.slice(1); const found = P.find(p => p.id === h); if (found) start = found; } catch (e) {}
+loadProblem(start);
+</script>
+</body></html>
